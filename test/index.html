@@ -298,6 +298,12 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
   <p class="msg" id="slWarn" hidden>Listeyi silersen içindeki bütün ürünler de silinir.</p>
 </form></dialog>
 
+<dialog id="wnDlg"><form method="dialog">
+  <h2 id="wnH">Yenilikler</h2>
+  <div id="wnB" class="rich"></div>
+  <div class="right"><button type="button" id="wnX">Tamam</button></div>
+</form></dialog>
+
 <dialog id="setDlg"><form method="dialog">
   <h2>Ayarlar</h2>
   <label for="nick">Adım</label><input id="nick" maxlength="30" placeholder="ör. Deniz">
@@ -311,7 +317,7 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
   <p class="msg" id="pushState"></p>
   <div class="right" style="justify-content:flex-start"><button type="button" id="pushOn">Bu cihazda bildirimleri aç</button><button type="button" class="ghost" id="pushTest">Deneme bildirimi</button></div>
   <div class="hint" id="iosHint" hidden>iPhone ve iPad'de bildirim için önce Safari'de Paylaş simgesine dokunup <b>Ana Ekrana Ekle</b> de, sonra uygulamayı ana ekrandaki simgeden açıp bu düğmeye bas.</div>
-  <p style="font-size:14px;color:var(--mut)">Sürüm <b id="ver2"></b></p>
+  <p style="font-size:0.875rem;color:var(--mut)">Sürüm <b id="ver2"></b> · <button type="button" class="link" id="wnOpen">Yenilikler</button></p>
   <div class="right"><button type="button" class="ghost" id="logout">Çıkış yap</button><button type="button" class="ghost" id="setX">Kapat</button><button type="button" id="setS">Kaydet</button></div>
 </form></dialog>
 

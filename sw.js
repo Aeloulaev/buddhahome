@@ -1,11 +1,11 @@
-const CACHE = 'evimiz-0.1.0';
-const FILES = ['./', './index.html', './app.js', './supabase.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const CACHE = 'buddhaome-0.1.1';
+const FILES = ['./', './index.html', './app.js', './manifest.webmanifest', './purify.min.js', './supabase.js', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => !k.startsWith('evimiz-test-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 // network first for our own files, so updates arrive; cache when offline
 self.addEventListener('fetch', e => {
@@ -19,8 +19,8 @@ self.addEventListener('fetch', e => {
 });
 self.addEventListener('push', e => {
   let d = {};
-  try { d = e.data.json(); } catch (_) { d = { title: 'Evimiz', body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Evimiz', {
+  try { d = e.data.json(); } catch (_) { d = { title: 'Buddhaome', body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Buddhaome', {
     body: d.body || '', tag: d.tag, icon: 'icon-192.png', badge: 'icon-192.png', renotify: true, requireInteraction: true, vibrate: [200, 100, 200]
   }));
 });

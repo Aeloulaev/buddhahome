@@ -377,6 +377,28 @@ async function enablePush() {
 $('pushOn').onclick = enablePush;
 $('pushTest').onclick = async () => { await ins('tasks', { text: 'Deneme bildirimi (silebilirsin)', to_user: S.me, from_user: null }); toast('Deneme görevi eklendi, birkaç saniye içinde bildirim gelmeli.'); };
 
+/* ---------- release notes ---------- */
+const NOTES = [
+  ['0.1.1', 'Buddhaome’a hoş geldiniz', [
+    'Uygulamanın yeni adı Buddhaome, görünümü artık koyu.',
+    'Alışverişte birden çok liste: Market, Pazar, İleride alacaklarımız ve kendi açtığınız listeler.',
+    'Ürünlere not ve birden çok link ekleyebilirsiniz; link simgesine dokunun.',
+    'Notlar yenilendi: başlık, alt başlık, kalın, italik, madde, numaralı ve tikli listeler, tablo, sabitleme ve arama.',
+    'iPad’de kalemle el yazısı (Karalama) ve ✎ Çizim ile notun içine çizim.',
+    'Ayarlar > Görünüm’den herkes kendi yazı tipini ve yazı boyutunu seçebilir.'
+  ]]
+];
+function showNotes(all) {
+  const list = all ? NOTES : NOTES.filter(n => n[0] === VERSION.replace(/-.*/, ''));
+  if (!list.length) return;
+  $('wnH').textContent = all ? 'Yenilikler' : 'Yenilikler · ' + list[0][0];
+  $('wnB').innerHTML = list.map(([v, t, items]) => `<h3>${esc(t)} <span class="pill">${esc(v)}</span></h3><ul>${items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>`).join('');
+  $('wnDlg').showModal();
+}
+$('wnX').onclick = () => $('wnDlg').close();
+$('wnOpen').onclick = () => { $('setDlg').close(); showNotes(true); };
+function maybeShowNotes() { const base = VERSION.replace(/-.*/, ''); if (ls.get('seenVersion', null) !== base) { ls.set('seenVersion', base); setTimeout(() => showNotes(false), 600); } }
+
 /* ---------- appearance prefs ---------- */
 const FONTS = [['Roboto', 'Roboto'], ['Poppins', 'Poppins'], ['Inter', 'Inter'], ['Nunito', 'Nunito (yuvarlak)'], ['Comfortaa', 'Comfortaa (yumuşak)'], ['Atkinson Hyperlegible', 'Atkinson (çok okunaklı)'], ['Lora', 'Lora (tırnaklı)'], ['Merriweather', 'Merriweather (tırnaklı)'], ['system', 'Cihazın yazı tipi']];
 const DEF_PREFS = { body: 'Roboto', head: 'Poppins', size: 16 };
@@ -406,7 +428,7 @@ async function start(session) {
   if (!me) { $('status').textContent = ''; $('appWrap').hidden = true; $('login').hidden = false; $('lgMsg').className = 'msg err'; $('lgMsg').textContent = 'Bu hesap Buddhaome ailesine ekli değil (uygulama iki kişiliktir).'; return; }
   await reload('members');
   await Promise.all(Object.keys(TABLES).map(reload));
-  S.ready = true; $('status').textContent = ''; route(); renderAll();
+  S.ready = true; $('status').textContent = ''; route(); renderAll(); maybeShowNotes();
   if (!channel) {
     channel = sb.channel('evimiz');
     ['members', ...Object.keys(TABLES)].forEach(t => channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, () => reload(t)));
