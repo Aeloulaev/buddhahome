@@ -1,5 +1,5 @@
 {
-const VERSION = '0.1.1-test';
+const VERSION = '0.1.1-test2';
 const SB_URL = 'https://ufvgktwbnwuuckmyyrib.supabase.co';
 const SB_KEY = 'sb_publishable_nJA_HbTQNMyEl1eV2yjSQA__nWhROtm';
 const VAPID_PUB = 'BAn0XGtFtdaZQobit-vqqHgjJCuvEDPe5kKn52hcsr_-mB_72JKLzNLKiErghudolyrVmOQ6GqW_7_1IHo0D5nI';
@@ -177,7 +177,7 @@ function renderShop() {
   $('slTabs').innerHTML = L.map(l => { const n = cnt(l.id); return `<button role="tab" aria-selected="${l.id === curList}" class="${l.id === curList ? 'on' : ''}" data-sl="${esc(l.id)}">${esc(l.name)}${n ? `<span class="n">${n}</span>` : ''}</button>`; }).join('') + '<button class="add" id="slAdd">+ Yeni liste</button>';
   const cur = L.find(l => l.id === curList); $('slName').textContent = cur ? cur.name : 'Liste yok'; $('slEdit').hidden = !cur; $('shF').hidden = !cur;
   const l = S.shop.filter(s => listOf(s) === curList).sort((a, b) => (a.done - b.done) || (ts(b.created_at) - ts(a.created_at)));
-  $('shL').innerHTML = !cur ? '<li class="empty">Önce “+ Yeni liste” ile bir liste oluştur.</li>' : l.length ? l.map(s => `<li class="${s.done ? 'done' : ''}"><input type="checkbox" class="chk" data-sh="${esc(s.id)}" ${s.done ? 'checked' : ''} aria-label="Alındı"><div class="t"><span>${esc(s.name)}</span>${s.qty ? ` <span class="pill">${esc(s.qty)}</span>` : ''}<div class="s">${esc(nameOf(s.by))} ekledi</div></div><button class="icon" data-shdel="${esc(s.id)}" aria-label="Sil">✕</button></li>`).join('') : '<li class="empty">Bu liste boş. Eksik olanı yukarıya yaz.</li>';
+  $('shL').innerHTML = !cur ? '<li class="empty">Önce “+ Yeni liste” ile bir liste oluştur.</li>' : l.length ? l.map(s => `<li class="${s.done ? 'done' : ''}"><input type="checkbox" class="chk" data-sh="${esc(s.id)}" ${s.done ? 'checked' : ''} aria-label="Alındı"><div class="t"><button type="button" class="itn" data-it="${esc(s.id)}">${esc(s.name)}</button>${s.qty ? ` <span class="pill">${esc(s.qty)}</span>` : ''}<div class="s">${esc(nameOf(s.by))} ekledi${s.note ? ' · ' + esc(s.note) : ''}</div></div><button type="button" class="lk${(s.links || []).length ? ' has' : ''}" data-it="${esc(s.id)}" aria-label="Linkler (${(s.links || []).length})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/></svg>${(s.links || []).length || ''}</button><button class="icon" data-shdel="${esc(s.id)}" aria-label="Sil">✕</button></li>`).join('') : '<li class="empty">Bu liste boş. Eksik olanı yukarıya yaz.</li>';
   $('shClr').hidden = !l.some(s => s.done);
   const n = S.shop.filter(s => !s.done).length; const b = $('nav').querySelector('[data-v="alisveris"] .badge'); b.hidden = !n; b.textContent = n;
 }
@@ -204,7 +204,21 @@ $('slDel').onclick = async () => {
 };
 $('shF').onsubmit = async e => { e.preventDefault(); const name = $('shN').value.trim(); if (!name || !curList) return; const qty = $('shQ').value.trim(); $('shN').value = ''; $('shQ').value = ''; $('shN').focus(); await ins('shop', { name, qty, list_id: curList }); };
 $('shL').onchange = e => { const c = e.target.closest('[data-sh]'); if (c) upd('shop', c.dataset.sh, { done: c.checked }); };
-$('shL').onclick = e => { const b = e.target.closest('[data-shdel]'); if (b) del('shop', b.dataset.shdel); };
+$('shL').onclick = e => { const it = e.target.closest('[data-it]'); if (it) { openItem(S.shop.find(x => x.id === it.dataset.it)); return; } const b = e.target.closest('[data-shdel]'); if (b) del('shop', b.dataset.shdel); };
+/* item details: note + links */
+let itEdit = null, itLinks = [];
+function normUrl(u) { u = u.trim(); if (!u) return null; if (!/^https?:\/\//i.test(u)) u = 'https://' + u; try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : null; } catch (e) { return null; } }
+function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } }
+function renderItLinks() {
+  $('itLinks').innerHTML = itLinks.length ? itLinks.map((l, i) => `<div class="linkrow"><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label || hostOf(l.url))}</a><button type="button" class="icon" data-ldel="${i}" aria-label="Linki sil">✕</button></div>`).join('') : '<p class="empty">Henüz link yok. Aşağıya yapıştırıp “Ekle”ye bas.</p>';
+}
+function openItem(it) { if (!it) return; itEdit = it.id; $('itN').value = it.name; $('itQ').value = it.qty || ''; $('itNote').value = it.note || ''; itLinks = (it.links || []).map(l => ({ url: String(l.url || ''), label: String(l.label || '') })).filter(l => /^https?:/i.test(l.url)); $('itU').value = ''; $('itL').value = ''; renderItLinks(); $('itDlg').showModal(); }
+$('itLinks').onclick = e => { const b = e.target.closest('[data-ldel]'); if (b) { itLinks.splice(+b.dataset.ldel, 1); renderItLinks(); } };
+function addLinkFromInputs() { const u = normUrl($('itU').value); if (!u) { if ($('itU').value.trim()) toast('Bu bir link gibi görünmüyor'); return false; } itLinks.push({ url: u, label: $('itL').value.trim() }); $('itU').value = ''; $('itL').value = ''; renderItLinks(); return true; }
+$('itAddL').onclick = addLinkFromInputs;
+$('itU').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addLinkFromInputs(); } };
+$('itX').onclick = () => $('itDlg').close();
+$('itF').onsubmit = async e => { e.preventDefault(); if ($('itU').value.trim()) addLinkFromInputs(); const name = $('itN').value.trim(); if (!name) return; $('itDlg').close(); await upd('shop', itEdit, { name, qty: $('itQ').value.trim(), note: $('itNote').value.trim(), links: itLinks }); toast('Ürün kaydedildi'); };
 $('shClr').onclick = async () => { const ids = S.shop.filter(s => s.done && listOf(s) === curList).map(s => s.id); if (!ids.length) return; const { error } = await sb.from('shop').delete().in('id', ids); if (error) fail(error); else reload('shop'); };
 
 /* ---------- budget ---------- */
@@ -230,22 +244,101 @@ $('txF').onsubmit = async e => {
 };
 $('txL').onclick = e => { const b = e.target.closest('[data-txdel]'); if (b) del('tx', b.dataset.txdel); };
 
-/* ---------- notes ---------- */
-let ntEdit = null;
+/* ---------- notes (rich) ---------- */
+const PURIFY = { ALLOWED_TAGS: ['h1', 'h2', 'h3', 'p', 'div', 'br', 'b', 'strong', 'i', 'em', 'u', 's', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'td', 'th', 'img', 'span', 'a'], ALLOWED_ATTR: ['class', 'data-c', 'src', 'alt', 'href'], ALLOWED_URI_REGEXP: /^(?:https?:|data:image\/(?:png|jpeg|webp);)/i };
+const clean = h => window.DOMPurify ? DOMPurify.sanitize(h || '', PURIFY) : esc(h || '');
+const textOf = n => { if (n.html) { const h = clean(n.html).replace(/<\/(h1|h2|h3|p|div|li|tr|table|ul|ol)>|<br\s*\/?>/gi, '$&\n').replace(/<\/(td|th)>/gi, '$& '); const d = new DOMParser().parseFromString(h, 'text/html'); return (d.body.textContent || '').replace(/\n{3,}/g, '\n\n').trim(); } return n.body || ''; };
+const plainToHtml = t => (t || '').split('\n').map(l => `<p>${esc(l) || '<br>'}</p>`).join('');
+let ntEdit = null, ntPinned = false, ntTimer = null, ntDirty = false, ntQ = '';
 function renderNotes() {
-  const l = S.notes.slice().sort((a, b) => ts(b.updated_at) - ts(a.updated_at));
-  $('ntL').innerHTML = l.length ? l.map(n => `<button class="note" data-nt="${esc(n.id)}"><b>${esc(n.title || 'Başlıksız')}</b><p>${esc(n.body)}</p><span class="s" style="font-size:12px;color:var(--mut)">${esc(nameOf(n.by))}</span></button>`).join('') : '<p class="empty">Henüz not yok.</p>';
+  const q = ntQ.toLocaleLowerCase('tr');
+  const l = S.notes.filter(n => !q || ((n.title || '') + ' ' + textOf(n)).toLocaleLowerCase('tr').includes(q)).sort((a, b) => (b.pinned - a.pinned) || (ts(b.updated_at) - ts(a.updated_at)));
+  $('ntL').innerHTML = l.length ? l.map(n => { const img = n.html && /<img[^>]+src="(data:image\/[^"]+)"/.exec(clean(n.html)); return `<button class="note" data-nt="${esc(n.id)}">${n.pinned ? '<span class="pin">Sabit</span>' : ''}<b>${esc(n.title || 'Başlıksız')}</b><p>${esc(textOf(n).slice(0, 300))}</p>${img ? `<img class="thumb" alt="" src="${esc(img[1])}">` : ''}<span class="s" style="font-size:12px;color:var(--mut)">${esc(nameOf(n.by))} · ${esc(new Date(n.updated_at).toLocaleDateString('tr-TR'))}</span></button>`; }).join('') : `<p class="empty">${q ? 'Aramaya uyan not yok.' : 'Henüz not yok.'}</p>`;
 }
-function openNote(n) { ntEdit = n ? n.id : null; $('ntT').value = n?.title || ''; $('ntB').value = n?.body || ''; $('ntDel').hidden = !n; $('ntDlg').showModal(); }
+$('ntQ').oninput = e => { ntQ = e.target.value.trim(); renderNotes(); };
+function setPin(v) { ntPinned = v; $('ntPin').textContent = v ? 'Sabitlendi' : 'Sabitle'; $('ntPin').setAttribute('aria-pressed', v); $('ntPin').classList.toggle('on', v); }
+function openNote(n) {
+  ntEdit = n ? n.id : null; ntDirty = false; $('ntT').value = n?.title || ''; setPin(!!n?.pinned);
+  $('ed').innerHTML = n ? (n.html ? clean(n.html) : plainToHtml(n.body)) : ''; $('ntDel').hidden = !n; $('ntSt').textContent = '';
+  $('ntDlg').showModal(); if (!n) setTimeout(() => $('ntT').focus(), 50);
+}
 $('ntAdd').onclick = () => openNote(null);
 $('ntL').onclick = e => { const b = e.target.closest('[data-nt]'); if (b) openNote(S.notes.find(n => n.id === b.dataset.nt)); };
-$('ntX').onclick = () => $('ntDlg').close();
-$('ntF').onsubmit = async e => {
-  e.preventDefault(); const title = $('ntT').value.trim(), body = $('ntB').value; $('ntDlg').close();
-  if (!title && !body.trim()) return;
-  if (ntEdit) await upd('notes', ntEdit, { title, body, updated_at: new Date().toISOString() }); else await ins('notes', { title, body });
+$('ntPin').onclick = () => { setPin(!ntPinned); dirty(); };
+function dirty() { ntDirty = true; $('ntSt').textContent = 'Kaydediliyor…'; clearTimeout(ntTimer); ntTimer = setTimeout(saveNote, 1200); }
+let saving = null;
+async function saveNote() {
+  clearTimeout(ntTimer); if (!ntDirty) return; if (saving) { await saving; if (!ntDirty) return; }
+  ntDirty = false; const html = clean($('ed').innerHTML), title = $('ntT').value.trim();
+  const body = textOf({ html }).slice(0, 20000);
+  if (!ntEdit && !title && !body.trim() && !/<img/.test(html)) { $('ntSt').textContent = ''; return; }
+  const row = { title, html, body, pinned: ntPinned, updated_at: new Date().toISOString() };
+  saving = (async () => {
+    if (ntEdit) { const { error } = await sb.from('notes').update(row).eq('id', ntEdit); if (error) throw error; }
+    else { const { data, error } = await sb.from('notes').insert(row).select().single(); if (error) throw error; ntEdit = data.id; $('ntDel').hidden = false; }
+  })();
+  try { await saving; $('ntSt').textContent = 'Kaydedildi ✓'; reload('notes'); } catch (e) { ntDirty = true; fail(e); $('ntSt').textContent = 'Kaydedilemedi'; } finally { saving = null; }
+}
+$('ed').addEventListener('input', dirty); $('ntT').addEventListener('input', dirty);
+$('ntX').onclick = async () => { await saveNote(); $('ntDlg').close(); };
+$('ntDlg').addEventListener('cancel', e => { e.preventDefault(); $('ntX').click(); });
+$('ntF').onsubmit = e => e.preventDefault();
+$('ntDel').onclick = async () => { const id = ntEdit; ntDirty = false; clearTimeout(ntTimer); $('ntDlg').close(); if (id) { await del('notes', id); toast('Not silindi'); } };
+/* checklist taps */
+$('ed').addEventListener('click', e => { const li = e.target.closest('ul.cl > li'); if (!li) return; const r = li.getBoundingClientRect(); if (e.clientX - r.left < 32) { li.dataset.c = li.dataset.c === '1' ? '0' : '1'; dirty(); } });
+/* toolbar */
+let savedRange = null;
+function keepSel() { const s = getSelection(); if (s.rangeCount && $('ed').contains(s.anchorNode)) savedRange = s.getRangeAt(0).cloneRange(); }
+document.addEventListener('selectionchange', keepSel);
+function restoreSel() { $('ed').focus(); if (savedRange) { const s = getSelection(); s.removeAllRanges(); s.addRange(savedRange); } }
+const cellAt = () => { const s = getSelection(); const n = s.anchorNode; return n && $('ed').contains(n) ? (n.nodeType === 1 ? n : n.parentElement).closest('td,th') : null; };
+$('tb').addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
+$('tb').onclick = e => {
+  const b = e.target.closest('[data-cmd]'); if (!b) return; const c = b.dataset.cmd;
+  if (c === 'draw') { openDraw(); return; }
+  restoreSel();
+  if (c === 'h1' || c === 'h2' || c === 'p') document.execCommand('formatBlock', false, '<' + c + '>');
+  else if (c === 'bold' || c === 'italic') document.execCommand(c);
+  else if (c === 'ul' || c === 'cl') {
+    document.execCommand('insertUnorderedList'); const s = getSelection(); const n = s.anchorNode; const ul = n && (n.nodeType === 1 ? n : n.parentElement).closest('ul');
+    if (ul) { if (c === 'cl') { ul.classList.add('cl'); ul.querySelectorAll('li').forEach(li => { if (!li.dataset.c) li.dataset.c = '0'; }); } else ul.classList.remove('cl'); }
+  }
+  else if (c === 'ol') document.execCommand('insertOrderedList');
+  else if (c === 'table') document.execCommand('insertHTML', false, '<table><tbody>' + '<tr><td><br></td><td><br></td><td><br></td></tr>'.repeat(3) + '</tbody></table><p><br></p>');
+  else if (c === 'row' || c === 'col') {
+    const td = cellAt(); if (!td) { toast('Önce tablonun içine dokun'); return; }
+    if (c === 'row') { const tr = td.parentElement; const nr = tr.cloneNode(true); nr.querySelectorAll('td,th').forEach(x => x.innerHTML = '<br>'); tr.after(nr); }
+    else { const i = td.cellIndex; td.closest('table').querySelectorAll('tr').forEach(tr => { const ref = tr.cells[i]; const nc = document.createElement(ref ? ref.tagName.toLowerCase() : 'td'); nc.innerHTML = '<br>'; if (ref) ref.after(nc); else tr.appendChild(nc); }); }
+  }
+  dirty();
 };
-$('ntDel').onclick = async () => { if (ntEdit) { $('ntDlg').close(); await del('notes', ntEdit); } };
+/* drawing with pen / finger */
+const drC = $('drC'); let drCtx, strokes = [], cur = null, drCol = '#15101a', drEraser = false;
+function sizeCanvas() { const r = drC.getBoundingClientRect(), d = devicePixelRatio || 1; drC.width = Math.round(r.width * d); drC.height = Math.round(r.height * d); drCtx = drC.getContext("2d"); drCtx.setTransform(d, 0, 0, d, 0, 0); redraw(); }
+function drawStroke(s) { const c = drCtx; c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = s.er ? '#ffffff' : s.col; for (let i = 1; i < s.pts.length; i++) { const a = s.pts[i - 1], b = s.pts[i]; c.lineWidth = (s.er ? 22 : 1.5 + 4.5 * (b[2] || .5)); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); } if (s.pts.length === 1) { const p = s.pts[0]; c.fillStyle = c.strokeStyle; c.beginPath(); c.arc(p[0], p[1], 2, 0, 7); c.fill(); } }
+function redraw() { if (!drCtx) return; drCtx.fillStyle = '#fff'; drCtx.fillRect(0, 0, drC.width, drC.height); strokes.forEach(drawStroke); }
+function pt(e) { const r = drC.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, e.pointerType === 'pen' ? (e.pressure || .5) : .5]; }
+drC.addEventListener('pointerdown', e => { e.preventDefault(); drC.setPointerCapture(e.pointerId); cur = { col: drCol, er: drEraser, pts: [pt(e)] }; strokes.push(cur); drawStroke(cur); });
+drC.addEventListener('pointermove', e => { if (!cur) return; e.preventDefault(); const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; evs.forEach(x => cur.pts.push(pt(x))); const s = { ...cur, pts: cur.pts.slice(-evs.length - 1) }; drawStroke(s); });
+['pointerup', 'pointercancel'].forEach(t => drC.addEventListener(t, () => { cur = null; }));
+function openDraw() { keepSel(); strokes = []; drEraser = false; $('drEr').classList.remove('on'); $('drDlg').showModal(); requestAnimationFrame(sizeCanvas); }
+$('drTools').onclick = e => { const sw = e.target.closest('[data-col]'); if (sw) { drCol = sw.dataset.col; drEraser = false; $('drEr').classList.remove('on'); document.querySelectorAll('#drTools .sw').forEach(x => x.classList.toggle('on', x === sw)); } };
+$('drEr').onclick = () => { drEraser = !drEraser; $('drEr').classList.toggle('on', drEraser); };
+$('drUndo').onclick = () => { strokes.pop(); redraw(); };
+$('drClr').onclick = () => { strokes = []; redraw(); };
+$('drX').onclick = () => $('drDlg').close();
+$('drOk').onclick = () => {
+  if (!strokes.length) { $('drDlg').close(); return; }
+  const out = document.createElement('canvas'); const r = drC.getBoundingClientRect(); const k = Math.min(1, 1000 / r.width); out.width = Math.round(r.width * k); out.height = Math.round(r.height * k);
+  const c = out.getContext('2d'); c.drawImage(drC, 0, 0, out.width, out.height);
+  const url = out.toDataURL('image/webp', .8).startsWith('data:image/webp') ? out.toDataURL('image/webp', .8) : out.toDataURL('image/png');
+  $('drDlg').close(); restoreSel();
+  const an = getSelection().anchorNode; const box = an && $('ed').contains(an) ? (an.nodeType === 1 ? an : an.parentElement).closest('ul,ol,table') : null;
+  if (box && $('ed').contains(box)) { const img = document.createElement('img'); img.alt = 'Çizim'; img.src = url; const pEl = document.createElement('p'); pEl.innerHTML = '<br>'; box.after(img, pEl); const r = document.createRange(); r.setStart(pEl, 0); getSelection().removeAllRanges(); getSelection().addRange(r); }
+  else document.execCommand('insertHTML', false, `<img alt="Çizim" src="${url}"><p><br></p>`);
+  dirty();
+};
+addEventListener('resize', () => { if ($('drDlg').open) sizeCanvas(); });
 
 /* ---------- push notifications ---------- */
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -254,7 +347,7 @@ function b64u(s) { const p = '='.repeat((4 - s.length % 4) % 4); const b = atob(
 async function refreshPushState() {
   const st = $('pushState'); $('iosHint').hidden = !(isIOS && !standalone);
   if (!('PushManager' in window) || !('Notification' in window)) { st.textContent = isIOS && !standalone ? 'Bu cihazda bildirim için uygulamayı önce ana ekrana eklemelisin.' : 'Bu tarayıcı bildirim desteklemiyor.'; $('pushOn').hidden = true; $('pushTest').hidden = true; return; }
-  if (Notification.permission === 'denied') { st.textContent = 'Bildirimler bu cihazda engellenmiş. Telefon/tarayıcı ayarlarından Evimiz için bildirimlere izin ver.'; $('pushOn').hidden = true; $('pushTest').hidden = true; return; }
+  if (Notification.permission === 'denied') { st.textContent = 'Bildirimler bu cihazda engellenmiş. Telefon/tarayıcı ayarlarından Buddhaome için bildirimlere izin ver.'; $('pushOn').hidden = true; $('pushTest').hidden = true; return; }
   const sub = swReg ? await swReg.pushManager.getSubscription().catch(() => null) : null;
   st.textContent = sub && Notification.permission === 'granted' ? 'Bu cihazda bildirimler açık ✓' : 'Bu cihazda bildirimler kapalı.';
   $('pushOn').hidden = !!(sub && Notification.permission === 'granted'); $('pushTest').hidden = !sub;
@@ -287,7 +380,7 @@ async function start(session) {
   S.me = session.user.id;
   $('login').hidden = true; $('appWrap').hidden = false; $('setOpen').hidden = false; $('status').textContent = 'Yükleniyor…';
   const { data: me } = await sb.from('members').select('*').eq('id', S.me).maybeSingle();
-  if (!me) { $('status').textContent = ''; $('appWrap').hidden = true; $('login').hidden = false; $('lgMsg').className = 'msg err'; $('lgMsg').textContent = 'Bu hesap Evimiz ailesine ekli değil (uygulama iki kişiliktir).'; return; }
+  if (!me) { $('status').textContent = ''; $('appWrap').hidden = true; $('login').hidden = false; $('lgMsg').className = 'msg err'; $('lgMsg').textContent = 'Bu hesap Buddhaome ailesine ekli değil (uygulama iki kişiliktir).'; return; }
   await reload('members');
   await Promise.all(Object.keys(TABLES).map(reload));
   S.ready = true; $('status').textContent = ''; route(); renderAll();
