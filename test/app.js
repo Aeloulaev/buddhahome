@@ -1,5 +1,5 @@
 {
-const VERSION = '0.1.1-test2';
+const VERSION = '0.1.1-test3';
 const SB_URL = 'https://ufvgktwbnwuuckmyyrib.supabase.co';
 const SB_KEY = 'sb_publishable_nJA_HbTQNMyEl1eV2yjSQA__nWhROtm';
 const VAPID_PUB = 'BAn0XGtFtdaZQobit-vqqHgjJCuvEDPe5kKn52hcsr_-mB_72JKLzNLKiErghudolyrVmOQ6GqW_7_1IHo0D5nI';
@@ -92,7 +92,7 @@ async function upd(t, id, row) { const { error } = await sb.from(t).update(row).
 async function del(t, id) { const { error } = await sb.from(t).delete().eq('id', id); if (error) fail(error); else await reload(t); }
 const TABLES = { events: 'date', tasks: 'created_at', shop: 'created_at', shop_lists: 'sort', tx: 'date', notes: 'updated_at' };
 async function reload(t) {
-  if (t === 'members') { const { data } = await sb.from('members').select('*'); if (data) { S.members = Object.fromEntries(data.map(m => [m.id, m])); } }
+  if (t === 'members') { const { data } = await sb.from('members').select('*'); if (data) { S.members = Object.fromEntries(data.map(m => [m.id, m])); const mp = S.members[S.me]?.prefs; if (mp && !$('setDlg').open) { applyPrefs(mp); ls.set('prefs', mp); } } }
   else { const { data, error } = await sb.from(t).select('*').order(TABLES[t], { ascending: false }).limit(2000); if (error) { console.error(error); return; } const prev = S[t]; S[t] = data; if (t === 'tasks') checkNewTasks(prev, data); }
   renderAll();
 }
@@ -289,7 +289,16 @@ $('ed').addEventListener('click', e => { const li = e.target.closest('ul.cl > li
 /* toolbar */
 let savedRange = null;
 function keepSel() { const s = getSelection(); if (s.rangeCount && $('ed').contains(s.anchorNode)) savedRange = s.getRangeAt(0).cloneRange(); }
-document.addEventListener('selectionchange', keepSel);
+function tbState() {
+  if (!$('ntDlg').open) return; const sel = getSelection(); const n = sel.anchorNode; if (!n || !$('ed').contains(n)) return;
+  const el = n.nodeType === 1 ? n : n.parentElement; const q = c => { try { return document.queryCommandState(c); } catch (e) { return false; } };
+  const blk = el.closest('h1,h2,h3,p,div,li'); const tag = el.closest('h1') ? 'h1' : el.closest('h2') ? 'h2' : 'p';
+  const ul = el.closest('ul'), ol = el.closest('ol'), cell = el.closest('td,th');
+  const st = { h1: tag === 'h1', h2: tag === 'h2', p: tag === 'p' && !ul && !ol && !cell, bold: q('bold') || !!el.closest('b,strong'), italic: q('italic') || !!el.closest('i,em'), ul: !!ul && !ul.classList.contains('cl'), ol: !!ol, cl: !!(ul && ul.classList.contains('cl')), table: !!cell };
+  $('tb').querySelectorAll('[data-cmd]').forEach(b => { const on = !!st[b.dataset.cmd]; b.classList.toggle('on', on); if (b.dataset.cmd in st) b.setAttribute('aria-pressed', on); });
+  $('tb').querySelector('[data-cmd=row]').disabled = !cell; $('tb').querySelector('[data-cmd=col]').disabled = !cell;
+}
+document.addEventListener('selectionchange', () => { keepSel(); tbState(); });
 function restoreSel() { $('ed').focus(); if (savedRange) { const s = getSelection(); s.removeAllRanges(); s.addRange(savedRange); } }
 const cellAt = () => { const s = getSelection(); const n = s.anchorNode; return n && $('ed').contains(n) ? (n.nodeType === 1 ? n : n.parentElement).closest('td,th') : null; };
 $('tb').addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
@@ -310,7 +319,7 @@ $('tb').onclick = e => {
     if (c === 'row') { const tr = td.parentElement; const nr = tr.cloneNode(true); nr.querySelectorAll('td,th').forEach(x => x.innerHTML = '<br>'); tr.after(nr); }
     else { const i = td.cellIndex; td.closest('table').querySelectorAll('tr').forEach(tr => { const ref = tr.cells[i]; const nc = document.createElement(ref ? ref.tagName.toLowerCase() : 'td'); nc.innerHTML = '<br>'; if (ref) ref.after(nc); else tr.appendChild(nc); }); }
   }
-  dirty();
+  dirty(); tbState();
 };
 /* drawing with pen / finger */
 const drC = $('drC'); let drCtx, strokes = [], cur = null, drCol = '#15101a', drEraser = false;
@@ -368,10 +377,24 @@ async function enablePush() {
 $('pushOn').onclick = enablePush;
 $('pushTest').onclick = async () => { await ins('tasks', { text: 'Deneme bildirimi (silebilirsin)', to_user: S.me, from_user: null }); toast('Deneme görevi eklendi, birkaç saniye içinde bildirim gelmeli.'); };
 
+/* ---------- appearance prefs ---------- */
+const FONTS = [['Roboto', 'Roboto'], ['Poppins', 'Poppins'], ['Inter', 'Inter'], ['Nunito', 'Nunito (yuvarlak)'], ['Comfortaa', 'Comfortaa (yumuşak)'], ['Atkinson Hyperlegible', 'Atkinson (çok okunaklı)'], ['Lora', 'Lora (tırnaklı)'], ['Merriweather', 'Merriweather (tırnaklı)'], ['system', 'Cihazın yazı tipi']];
+const DEF_PREFS = { body: 'Roboto', head: 'Poppins', size: 16 };
+const fam = f => f === 'system' ? 'system-ui,-apple-system,sans-serif' : `"${f}",system-ui,sans-serif`;
+function applyPrefs(p) { p = { ...DEF_PREFS, ...(p || {}) }; if (!FONTS.some(f => f[0] === p.body)) p.body = DEF_PREFS.body; if (!FONTS.some(f => f[0] === p.head)) p.head = DEF_PREFS.head; if (![14, 16, 18, 20].includes(+p.size)) p.size = 16; const r = document.documentElement.style; r.setProperty('--bf', fam(p.body)); r.setProperty('--hf', fam(p.head)); r.setProperty('--fs', p.size + 'px'); return p; }
+applyPrefs(ls.get('prefs', null));
+let pfDraft = null;
+['pfBody', 'pfHead'].forEach(id => { $(id).innerHTML = FONTS.map(([v, l]) => `<option value="${esc(v)}" style="font-family:${esc(fam(v))}">${esc(l)}</option>`).join(''); });
+function showPf() { $('pfBody').value = pfDraft.body; $('pfHead').value = pfDraft.head; [...$('pfSize').children].forEach(b => { const on = +b.dataset.s === +pfDraft.size; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); applyPrefs(pfDraft); }
+$('pfBody').onchange = e => { pfDraft.body = e.target.value; showPf(); };
+$('pfHead').onchange = e => { pfDraft.head = e.target.value; showPf(); };
+$('pfSize').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { pfDraft.size = +b.dataset.s; showPf(); } };
+
 /* ---------- settings ---------- */
-$('setOpen').onclick = () => { $('nick').value = S.members[S.me]?.name || ''; refreshPushState(); $('setDlg').showModal(); };
-$('setX').onclick = () => $('setDlg').close();
-$('setS').onclick = async () => { const name = $('nick').value.trim().slice(0, 30); $('setDlg').close(); const { error } = await sb.from('members').update({ name }).eq('id', S.me); if (error) fail(error); else reload('members'); };
+$('setOpen').onclick = () => { $('nick').value = S.members[S.me]?.name || ''; pfDraft = applyPrefs(S.members[S.me]?.prefs); showPf(); refreshPushState(); $('setDlg').showModal(); };
+$('setX').onclick = () => { applyPrefs(S.members[S.me]?.prefs); $('setDlg').close(); };
+$('setDlg').addEventListener('cancel', () => applyPrefs(S.members[S.me]?.prefs));
+$('setS').onclick = async () => { const name = $('nick').value.trim().slice(0, 30); const prefs = { ...pfDraft }; $('setDlg').close(); ls.set('prefs', prefs); applyPrefs(prefs); const { error } = await sb.from('members').update({ name, prefs }).eq('id', S.me); if (error) fail(error); else { reload('members'); toast('Ayarlar kaydedildi'); } };
 
 /* ---------- start ---------- */
 function renderAll() { if (!S.me) return; renderCal(); renderTasks(); renderShop(); renderBudget(); renderNotes(); $('who').textContent = 'Merhaba ' + nameOf(S.me); }
