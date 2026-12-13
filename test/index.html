@@ -80,7 +80,7 @@ nav .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--main)
 .note{background:var(--main2);border-radius:16px;padding:14px;text-align:start;color:var(--ink);font-weight:400;display:block;min-height:110px}
 .note b{display:block;font-size:1.0625rem;margin-bottom:4px}
 .note p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:7.5em;overflow:hidden;font-size:0.9375rem}
-#toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:var(--plum);color:var(--bg);padding:12px 18px;border-radius:16px;font-weight:800;z-index:9;max-width:92vw;box-shadow:0 8px 30px rgba(0,0,0,.3);display:none}
+#toast{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#2e2338;color:#fff;border:1px solid #4a3a57;padding:12px 18px;border-radius:16px;font-weight:800;z-index:9;max-width:92vw;box-shadow:0 8px 30px rgba(0,0,0,.3);display:none}
 #status{font-size:0.8125rem;color:#fff;text-align:center;margin:8px 0}
 dialog{border:0;border-radius:22px;background:var(--card);color:var(--ink);width:min(520px,94vw);padding:20px}
 dialog::backdrop{background:rgba(20,8,26,.5)}
@@ -142,6 +142,9 @@ nav a{color:#cbbad4!important}nav a[aria-current=page]{color:var(--sun)!importan
 .sw{width:36px;height:36px;min-height:36px;border-radius:50%;padding:0;border:3px solid transparent}
 .sw.on{border-color:var(--sun)}
 header h1{min-width:max-content}
+.newsbtn{position:relative;background:rgba(255,255,255,.22);min-height:40px;min-width:44px;padding:6px 10px;display:inline-flex;align-items:center;justify-content:center}
+.newsbtn svg{width:22px;height:22px}
+.newsbtn .dot{position:absolute;top:6px;right:7px;width:9px;height:9px;border-radius:50%;background:var(--sun);box-shadow:0 0 0 2px #c2412b}
 @media(max-width:600px){header h1{font-size:1.75rem}#who{display:none}}
 #appWrap[hidden],#login[hidden]{display:none}
 .hint{background:var(--main2);border-radius:14px;padding:12px;font-size:0.875rem;margin-top:10px}
@@ -151,7 +154,7 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
 </head>
 <body>
 <div class="testbar">TEST SÜRÜMÜ · veriler gerçek uygulamayla ortak</div>
-<header><div class="in"><h1>Buddhaome</h1><span class="ver" id="ver"></span><span id="who"></span><button class="setbtn" id="setOpen" aria-label="Ayarlar" hidden>Ayarlar</button></div></header>
+<header><div class="in"><h1>Buddhaome</h1><span class="ver" id="ver"></span><button type="button" class="newsbtn" id="newsBtn" aria-label="Yenilikler" title="Yenilikler"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h13v13a2 2 0 002 2H6a2 2 0 01-2-2z"/><path d="M17 9h3v9a2 2 0 01-2 2"/><path d="M7 9h7M7 13h7M7 17h4"/></svg><span class="dot" id="newsDot" hidden></span></button><span id="who"></span><button class="setbtn" id="setOpen" aria-label="Ayarlar" hidden>Ayarlar</button></div></header>
 
 <div id="login" hidden>
   <div class="panel">

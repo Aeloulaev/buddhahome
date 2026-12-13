@@ -1,4 +1,4 @@
-const CACHE = 'buddhaome-0.1.1';
+const CACHE = 'buddhaome-0.1.2';
 const FILES = ['./', './index.html', './app.js', './manifest.webmanifest', './purify.min.js', './supabase.js', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

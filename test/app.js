@@ -1,5 +1,5 @@
 {
-const VERSION = '0.1.1-test3';
+const VERSION = '0.1.2-test1';
 const SB_URL = 'https://ufvgktwbnwuuckmyyrib.supabase.co';
 const SB_KEY = 'sb_publishable_nJA_HbTQNMyEl1eV2yjSQA__nWhROtm';
 const VAPID_PUB = 'BAn0XGtFtdaZQobit-vqqHgjJCuvEDPe5kKn52hcsr_-mB_72JKLzNLKiErghudolyrVmOQ6GqW_7_1IHo0D5nI';
@@ -379,6 +379,11 @@ $('pushTest').onclick = async () => { await ins('tasks', { text: 'Deneme bildiri
 
 /* ---------- release notes ---------- */
 const NOTES = [
+  ['0.1.2', 'Küçük düzeltmeler', [
+    'Üstte çıkan bildirim yazıları artık beyaz ve okunaklı.',
+    'Yenilikler penceresi her güncellemeden sonra her kişiye yalnızca bir kez çıkar.',
+    'Üst paneldeki gazete simgesine dokunarak yeniliklere istediğin zaman bakabilirsin.'
+  ]],
   ['0.1.1', 'Buddhaome’a hoş geldiniz', [
     'Uygulamanın yeni adı Buddhaome, görünümü artık koyu.',
     'Alışverişte birden çok liste: Market, Pazar, İleride alacaklarımız ve kendi açtığınız listeler.',
@@ -397,7 +402,11 @@ function showNotes(all) {
 }
 $('wnX').onclick = () => $('wnDlg').close();
 $('wnOpen').onclick = () => { $('setDlg').close(); showNotes(true); };
-function maybeShowNotes() { const base = VERSION.replace(/-.*/, ''); if (ls.get('seenVersion', null) !== base) { ls.set('seenVersion', base); setTimeout(() => showNotes(false), 600); } }
+$('newsBtn').onclick = () => { showNotes(true); markSeen(); };
+const baseVer = () => VERSION.replace(/-.*/, '');
+function newsDot() { $('newsDot').hidden = (S.members[S.me]?.prefs?.seenVersion || ls.get('seenVersion', null)) === baseVer(); }
+async function markSeen() { const v = baseVer(); ls.set('seenVersion', v); const prefs = { ...(S.members[S.me]?.prefs || {}), seenVersion: v }; if (S.members[S.me]) S.members[S.me].prefs = prefs; newsDot(); const { error } = await sb.from('members').update({ prefs }).eq('id', S.me); if (error) console.error(error); }
+function maybeShowNotes() { const seen = S.members[S.me]?.prefs?.seenVersion; newsDot(); if (seen !== baseVer()) { setTimeout(() => { showNotes(false); markSeen(); }, 600); } }
 
 /* ---------- appearance prefs ---------- */
 const FONTS = [['Roboto', 'Roboto'], ['Poppins', 'Poppins'], ['Inter', 'Inter'], ['Nunito', 'Nunito (yuvarlak)'], ['Comfortaa', 'Comfortaa (yumuşak)'], ['Atkinson Hyperlegible', 'Atkinson (çok okunaklı)'], ['Lora', 'Lora (tırnaklı)'], ['Merriweather', 'Merriweather (tırnaklı)'], ['system', 'Cihazın yazı tipi']];
