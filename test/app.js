@@ -1,5 +1,5 @@
 {
-const VERSION = '0.1.3-test2';
+const VERSION = '0.1.4-test1';
 const SB_URL = 'https://ufvgktwbnwuuckmyyrib.supabase.co';
 const SB_KEY = 'sb_publishable_nJA_HbTQNMyEl1eV2yjSQA__nWhROtm';
 const VAPID_PUB = 'BAn0XGtFtdaZQobit-vqqHgjJCuvEDPe5kKn52hcsr_-mB_72JKLzNLKiErghudolyrVmOQ6GqW_7_1IHo0D5nI';
@@ -13,6 +13,7 @@ const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.get
 const parseD = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const AY = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const GUN = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+const tl0 = n => new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 }).format(Math.round(+n || 0));
 const tl = n => new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 2 }).format(+n || 0);
 const trDate = s => { const d = parseD(s); return d.getDate() + ' ' + AY[d.getMonth()] + ' ' + ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'][d.getDay()]; };
 const ts = s => s ? new Date(s).getTime() : 0;
@@ -233,7 +234,7 @@ function renderBudget() {
   const pre = bM.getFullYear() + '-' + pad(bM.getMonth() + 1); $('bmon').textContent = AY[bM.getMonth()] + ' ' + bM.getFullYear();
   const l = S.tx.filter(t => (t.date || '').startsWith(pre)).sort((a, b) => b.date.localeCompare(a.date) || (ts(b.created_at) - ts(a.created_at)));
   const inn = l.filter(t => t.kind === 'gelir').reduce((s, t) => s + (+t.amount || 0), 0), out = l.filter(t => t.kind === 'gider').reduce((s, t) => s + (+t.amount || 0), 0);
-  $('sIn').textContent = tl(inn); $('sOut').textContent = tl(out); $('sNet').textContent = tl(inn - out); $('sNet').className = inn - out < 0 ? 'minus' : 'plus';
+  $('sIn').textContent = tl0(inn); $('sOut').textContent = tl0(out); $('sNet').textContent = tl0(inn - out); $('sNet').className = inn - out < 0 ? 'minus' : 'plus';
   const by = {}; l.filter(t => t.kind === 'gider').forEach(t => by[t.cat] = (by[t.cat] || 0) + (+t.amount || 0)); const ks = Object.entries(by).sort((a, b) => b[1] - a[1]); const mx = ks[0]?.[1] || 1;
   $('bars').innerHTML = ks.length ? ks.map(([k, v]) => `<div class="bar"><span>${esc(k)}</span><span class="f" style="width:${Math.max(2, v / mx * 100)}%"></span><span>${esc(tl(v))}</span></div>`).join('') : '<p class="empty">Bu ay gider yok.</p>';
   $('txL').innerHTML = l.length ? l.map(t => `<li><div class="t"><b>${esc(t.cat)}</b>${t.note ? ' · ' + esc(t.note) : ''}<div class="s">${esc(trDate(t.date))} · ${esc(nameOf(t.by))}</div></div><span class="${t.kind === 'gelir' ? 'plus' : 'minus'}">${t.kind === 'gelir' ? '+' : '−'}${esc(tl(t.amount))}</span><button class="icon" data-txdel="${esc(t.id)}" aria-label="Sil">✕</button></li>`).join('') : '<li class="empty">Bu ay kayıt yok.</li>';
@@ -246,6 +247,41 @@ $('txF').onsubmit = async e => {
   $('txA').value = ''; $('txN').value = ''; if (await ins('tx', d)) toast('Kaydedildi: ' + tl(amount));
 };
 $('txL').onclick = e => { const b = e.target.closest('[data-txdel]'); if (b) del('tx', b.dataset.txdel); };
+
+/* ---------- budget accordion + monthly reports ---------- */
+let rY = new Date().getFullYear();
+function setAcc(which) {
+  const b = which === 'b'; $('accBh').setAttribute('aria-expanded', b); $('accBb').hidden = !b; $('accRh').setAttribute('aria-expanded', !b); $('accRb').hidden = b; ls.set('acc', which);
+  if (!b) renderReports();
+}
+$('accBh').onclick = () => setAcc($('accBb').hidden ? 'b' : 'r');
+$('accRh').onclick = () => setAcc($('accRb').hidden ? 'r' : 'b');
+setAcc(ls.get('acc', 'b') === 'r' ? 'r' : 'b');
+$('rpy').onclick = () => { rY--; renderReports(); };
+$('rny').onclick = () => { rY++; renderReports(); };
+function renderReports() {
+  if ($('accRb').hidden) return;
+  $('ryear').textContent = rY;
+  const yl = S.tx.filter(t => (t.date || '').startsWith(rY + '-'));
+  const sum = (l, k) => l.filter(t => t.kind === k).reduce((a, t) => a + (+t.amount || 0), 0);
+  const yin = sum(yl, 'gelir'), yout = sum(yl, 'gider');
+  $('yIn').textContent = tl0(yin); $('yOut').textContent = tl0(yout); $('yNet').textContent = tl0(yin - yout); $('yNet').className = yin - yout < 0 ? 'minus' : 'plus';
+  const months = [];
+  for (let m = 11; m >= 0; m--) { const pre = rY + '-' + pad(m + 1); const l = yl.filter(t => t.date.startsWith(pre)); if (l.length) months.push({ m, l, i: sum(l, 'gelir'), o: sum(l, 'gider') }); }
+  $('yAvg').textContent = months.length ? `${months.length} ayda kayıt var · aylık ortalama gider ${tl(yout / months.length)}` : '';
+  const mx = Math.max(1, ...months.map(x => Math.max(x.i, x.o)));
+  const openM = new Set([...$('rpL').querySelectorAll('details[open]')].map(d => d.dataset.m));
+  $('rpL').innerHTML = months.length ? months.map(x => {
+    const by = {}; x.l.filter(t => t.kind === 'gider').forEach(t => by[t.cat] = (by[t.cat] || 0) + (+t.amount || 0));
+    const ks = Object.entries(by).sort((a, b) => b[1] - a[1]); const cm = ks[0]?.[1] || 1;
+    const inc = {}; x.l.filter(t => t.kind === 'gelir').forEach(t => inc[t.cat] = (inc[t.cat] || 0) + (+t.amount || 0));
+    return `<details class="mrow" data-m="${rY}-${x.m}" ${openM.has(rY + '-' + x.m) ? 'open' : ''}><summary><span class="mn">${AY[x.m]}</span><span class="mb" aria-hidden="true"><span class="i" style="width:${Math.max(1, x.i / mx * 100)}%"></span><span class="o" style="width:${Math.max(1, x.o / mx * 100)}%"></span></span><span class="mt"><span class="plus">+${esc(tl(x.i))}</span><br><span class="minus">−${esc(tl(x.o))}</span><br><b class="${x.i - x.o < 0 ? 'minus' : 'plus'}">${esc(tl(x.i - x.o))}</b></span></summary>
+      <div class="det">${ks.length ? '<h3 style="margin-top:0">Giderler</h3>' + ks.map(([k, v]) => `<div class="bar"><span>${esc(k)}</span><span class="f" style="width:${Math.max(2, v / cm * 100)}%"></span><span>${esc(tl(v))}</span></div>`).join('') : '<p class="empty">Bu ay gider yok.</p>'}
+      ${Object.keys(inc).length ? '<h3>Gelirler</h3>' + Object.entries(inc).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="bar"><span>${esc(k)}</span><span class="f" style="width:${Math.max(2, v / Math.max(1, x.i) * 100)}%;background:var(--ok)"></span><span>${esc(tl(v))}</span></div>`).join('') : ''}
+      <p class="msg">${x.l.length} kayıt · <button type="button" class="link" data-gom="${x.m}">Bu ayın hareketlerini aç</button></p></div></details>`;
+  }).join('') : '<p class="empty">Bu yıl için kayıt yok.</p>';
+}
+$('rpL').onclick = e => { const b = e.target.closest('[data-gom]'); if (!b) return; bM = new Date(rY, +b.dataset.gom, 1); renderBudget(); setAcc('b'); $('accB').scrollIntoView({ behavior: 'smooth' }); };
 
 /* ---------- notes (rich) ---------- */
 const PURIFY = { ALLOWED_TAGS: ['h1', 'h2', 'h3', 'p', 'div', 'br', 'b', 'strong', 'i', 'em', 'u', 's', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'td', 'th', 'img', 'span', 'a'], ALLOWED_ATTR: ['class', 'data-c', 'src', 'alt', 'href'], ALLOWED_URI_REGEXP: /^(?:https?:|data:image\/(?:png|jpeg|webp);)/i };
@@ -359,7 +395,7 @@ function b64u(s) { const p = '='.repeat((4 - s.length % 4) % 4); const b = atob(
 async function refreshPushState() {
   const st = $('pushState'); $('iosHint').hidden = !(isIOS && !standalone);
   if (!('PushManager' in window) || !('Notification' in window)) { st.textContent = isIOS && !standalone ? 'Bu cihazda bildirim için uygulamayı önce ana ekrana eklemelisin.' : 'Bu tarayıcı bildirim desteklemiyor.'; $('pushOn').hidden = true; $('pushTest').hidden = true; return; }
-  if (Notification.permission === 'denied') { st.textContent = 'Bildirimler bu cihazda engellenmiş. Telefon/tarayıcı ayarlarından Budhahome için bildirimlere izin ver.'; $('pushOn').hidden = true; $('pushTest').hidden = true; return; }
+  if (Notification.permission === 'denied') { st.textContent = 'Bildirimler bu cihazda engellenmiş. Telefon/tarayıcı ayarlarından Buddhaome için bildirimlere izin ver.'; $('pushOn').hidden = true; $('pushTest').hidden = true; return; }
   const sub = swReg ? await swReg.pushManager.getSubscription().catch(() => null) : null;
   st.textContent = sub && Notification.permission === 'granted' ? 'Bu cihazda bildirimler açık ✓' : 'Bu cihazda bildirimler kapalı.';
   $('pushOn').hidden = !!(sub && Notification.permission === 'granted'); $('pushTest').hidden = !sub;
@@ -382,8 +418,14 @@ $('pushTest').onclick = async () => { await ins('tasks', { text: 'Deneme bildiri
 
 /* ---------- release notes ---------- */
 const NOTES = [
-  ['0.1.3', 'Budhahome: yeni logo ve renkler', [
-    'Uygulamanın yeni adı ve logosu: Budhahome.',
+  ['0.1.4', 'Aylık raporlar ve doğru logo', [
+    'Uygulamanın adı ve logosu düzeltildi: Buddhaome.',
+    'Bütçe sayfasının altında Aylık raporlar bölümü: yıllık toplamlar, her ayın geliri, gideri ve kalanı.',
+    'Bir aya dokununca o ayın kategorilere göre giderleri açılır.',
+    'Bütçe ve Aylık raporlar kutuları sırayla açılır: biri açılınca diğeri kapanır.'
+  ]],
+  ['0.1.3', 'Buddhaome: yeni logo ve renkler', [
+    'Uygulamanın yeni adı ve logosu: Buddhaome.',
     'Renkler logoya uygun koyu yeşil tonlarına geçti.',
     'Ana ekrandaki uygulama simgesi de yeni logo oldu (simgeyi yenilemek için ana ekrandan silip tekrar eklemeniz gerekebilir).',
     'Yeni sürüm çıktığında uygulama kendini otomatik yeniler; eski parçaların takılı kalması sorunu giderildi.'
@@ -437,13 +479,13 @@ $('setDlg').addEventListener('cancel', () => applyPrefs(S.members[S.me]?.prefs))
 $('setS').onclick = async () => { const name = $('nick').value.trim().slice(0, 30); const prefs = { ...pfDraft }; $('setDlg').close(); ls.set('prefs', prefs); applyPrefs(prefs); const { error } = await sb.from('members').update({ name, prefs }).eq('id', S.me); if (error) fail(error); else { reload('members'); toast('Ayarlar kaydedildi'); } };
 
 /* ---------- start ---------- */
-function renderAll() { if (!S.me) return; renderCal(); renderTasks(); renderShop(); renderBudget(); renderNotes(); $('who').textContent = 'Merhaba ' + nameOf(S.me); }
+function renderAll() { if (!S.me) return; renderCal(); renderTasks(); renderShop(); renderBudget(); renderReports(); renderNotes(); $('who').textContent = 'Merhaba ' + nameOf(S.me); }
 let channel = null;
 async function start(session) {
   S.me = session.user.id;
   $('login').hidden = true; $('appWrap').hidden = false; $('setOpen').hidden = false; $('status').textContent = 'Yükleniyor…';
   const { data: me } = await sb.from('members').select('*').eq('id', S.me).maybeSingle();
-  if (!me) { $('status').textContent = ''; $('appWrap').hidden = true; $('login').hidden = false; $('lgMsg').className = 'msg err'; $('lgMsg').textContent = 'Bu hesap Budhahome ailesine ekli değil (uygulama iki kişiliktir).'; return; }
+  if (!me) { $('status').textContent = ''; $('appWrap').hidden = true; $('login').hidden = false; $('lgMsg').className = 'msg err'; $('lgMsg').textContent = 'Bu hesap Buddhaome ailesine ekli değil (uygulama iki kişiliktir).'; return; }
   await reload('members');
   await Promise.all(Object.keys(TABLES).map(reload));
   S.ready = true; $('status').textContent = ''; route(); renderAll(); maybeShowNotes();

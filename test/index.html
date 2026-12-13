@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Budhahome Test</title>
+<title>Buddhaome Test</title>
 <meta name="theme-color" content="#0e1813">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Budhahome Test">
+<meta name="apple-mobile-web-app-title" content="Buddhaome Test">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Roboto:ital,wght@0,400;0,500;0,700;1,400&family=Nunito:wght@400;700;800&family=Inter:wght@400;600;700&family=Lora:ital,wght@0,400;0,700;1,400&family=Merriweather:wght@400;700&family=Atkinson+Hyperlegible:wght@400;700&family=Comfortaa:wght@400;700&display=swap" rel="stylesheet">
@@ -149,6 +149,24 @@ header h1{min-width:max-content}
 .newsbtn .dot{position:absolute;top:6px;right:7px;width:9px;height:9px;border-radius:50%;background:var(--sun);box-shadow:0 0 0 2px #1f4434}
 @media(max-width:600px){header h1{font-size:1.75rem}#who{display:none}}
 #appWrap[hidden],#login[hidden]{display:none}
+.acchead{display:flex;align-items:center;width:100%;background:none;color:var(--ink);padding:0;min-height:48px;text-align:start}
+.acchead h2{margin:0;flex:1}
+.acchead .chev{font-size:1.6rem;line-height:1;transition:transform .2s;color:var(--mut)}
+.acchead[aria-expanded=true] .chev{transform:rotate(180deg)}
+.accbody{margin-top:12px}
+.acc{padding-block:12px}
+.sum b{white-space:nowrap;font-size:clamp(.95rem,4.6vw,1.375rem)}
+.sum div{padding:10px}
+.mrow{border-top:1px solid var(--line)}
+.mrow summary{list-style:none;cursor:pointer;padding:12px 2px;display:grid;grid-template-columns:7.5em minmax(0,1fr) auto;gap:10px;align-items:center}
+.mrow summary::-webkit-details-marker{display:none}
+.mrow .mb{display:grid;gap:4px}
+.mrow .mb span{height:10px;border-radius:5px;display:block}
+.mrow .mb .i{background:var(--ok)}.mrow .mb .o{background:var(--bad)}
+.mrow .mn{font-weight:600;font-family:var(--hf)}
+.mrow .mt{text-align:end;font-size:.875rem;line-height:1.35}
+.mrow .det{padding:0 2px 14px}
+.mrow[open] summary .mn::after{content:" ▴";color:var(--mut)}
 .hint{background:var(--main2);border-radius:14px;padding:12px;font-size:0.875rem;margin-top:10px}
 
 header{padding-top:calc(18px + env(safe-area-inset-top))}
@@ -156,7 +174,7 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
 </head>
 <body>
 <div class="testbar">TEST SÜRÜMÜ · veriler gerçek uygulamayla ortak</div>
-<header><div class="in"><h1><img src="logo.png" alt="Budhahome" width="1429" height="211"></h1><span class="ver" id="ver"></span><button type="button" class="newsbtn" id="newsBtn" aria-label="Yenilikler" title="Yenilikler"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h13v13a2 2 0 002 2H6a2 2 0 01-2-2z"/><path d="M17 9h3v9a2 2 0 01-2 2"/><path d="M7 9h7M7 13h7M7 17h4"/></svg><span class="dot" id="newsDot" hidden></span></button><span id="who"></span><button class="setbtn" id="setOpen" aria-label="Ayarlar" hidden>Ayarlar</button></div></header>
+<header><div class="in"><h1><img src="logo.png" alt="Buddhaome" width="1267" height="191"></h1><span class="ver" id="ver"></span><button type="button" class="newsbtn" id="newsBtn" aria-label="Yenilikler" title="Yenilikler"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h13v13a2 2 0 002 2H6a2 2 0 01-2-2z"/><path d="M17 9h3v9a2 2 0 01-2 2"/><path d="M7 9h7M7 13h7M7 17h4"/></svg><span class="dot" id="newsDot" hidden></span></button><span id="who"></span><button class="setbtn" id="setOpen" aria-label="Ayarlar" hidden>Ayarlar</button></div></header>
 
 <div id="login" hidden>
   <div class="panel">
@@ -212,8 +230,10 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
   <div class="right"><button class="ghost" id="shClr">Alınanları temizle</button></div>
 </section>
 
-<section class="panel" id="v-butce" hidden>
-  <h2>Bütçe</h2>
+<div id="v-butce" hidden>
+<section class="panel acc" id="accB">
+  <button type="button" class="acchead" id="accBh" aria-expanded="true" aria-controls="accBb"><h2>Bütçe</h2><span class="chev" aria-hidden="true">⌄</span></button>
+  <div class="accbody" id="accBb">
   <div class="calhead"><button class="icon" id="bpm" aria-label="Önceki ay">‹</button><b id="bmon"></b><button class="icon" id="bnm" aria-label="Sonraki ay">›</button></div>
   <div class="sum"><div><small>Gelir</small><b class="plus" id="sIn"></b></div><div><small>Gider</small><b class="minus" id="sOut"></b></div><div><small>Kalan</small><b id="sNet"></b></div></div>
   <form id="txF">
@@ -229,7 +249,18 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
   <div id="bars"></div>
   <h3>Bu ayın hareketleri</h3>
   <ul class="list" id="txL"></ul>
+  </div>
 </section>
+<section class="panel acc" id="accR">
+  <button type="button" class="acchead" id="accRh" aria-expanded="false" aria-controls="accRb"><h2>Aylık raporlar</h2><span class="chev" aria-hidden="true">⌄</span></button>
+  <div class="accbody" id="accRb" hidden>
+    <div class="calhead"><button class="icon" id="rpy" aria-label="Önceki yıl">‹</button><b id="ryear"></b><button class="icon" id="rny" aria-label="Sonraki yıl">›</button></div>
+    <div class="sum"><div><small>Yıllık gelir</small><b class="plus" id="yIn"></b></div><div><small>Yıllık gider</small><b class="minus" id="yOut"></b></div><div><small>Yıllık kalan</small><b id="yNet"></b></div></div>
+    <p class="msg" id="yAvg" style="margin:0 0 10px"></p>
+    <div id="rpL"></div>
+  </div>
+</section>
+</div>
 
 <section class="panel" id="v-notlar" hidden>
   <div class="calhead"><h2 style="margin:0;flex:1">Notlar</h2><button id="ntAdd">+ Yeni not</button></div>
@@ -328,6 +359,6 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
 
 <script src="../supabase.js?v=2.119.1"></script>
 <script src="purify.min.js?v=3.5.0"></script>
-<script src="app.js?v=0.1.3-test2"></script>
+<script src="app.js?v=0.1.4-test1"></script>
 </body>
 </html>
