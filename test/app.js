@@ -1,5 +1,5 @@
 {
-const VERSION = '0.1.4-test3';
+const VERSION = '0.1.4-test4';
 const SB_URL = 'https://ufvgktwbnwuuckmyyrib.supabase.co';
 const SB_KEY = 'sb_publishable_nJA_HbTQNMyEl1eV2yjSQA__nWhROtm';
 const VAPID_PUB = 'BAn0XGtFtdaZQobit-vqqHgjJCuvEDPe5kKn52hcsr_-mB_72JKLzNLKiErghudolyrVmOQ6GqW_7_1IHo0D5nI';
@@ -712,7 +712,8 @@ const NOTES = [
     'Kendi kategorilerini ekle, renk ver, aylık limit koy; limit dolunca çubuk kırmızıya döner.',
     'Düzenli ödemeler (kira, maaş, abonelik) her ay kendiliğinden eklenir.',
     'Faturalar: son güne 3 gün kala ödenmediyse takvimde turuncu nokta ile görünür ve bildirim gelir; takvimden "Ödendi" diyebilirsin.',
-    'Borç ve alacak takibi, birikim hedefleri, döviz ve altın kurları.'
+    'Borç ve alacak takibi, birikim hedefleri, döviz ve altın kurları.',
+    'Yeni uygulama simgesi. Ana ekrandaki simge ve adın yenilenmesi için uygulamayı ana ekrandan silip tekrar ekleyin.'
   ]],
   ['0.1.3', 'Buddhahome: yeni logo ve renkler', [
     'Uygulamanın yeni adı ve logosu: Buddhahome.',
