@@ -1,5 +1,5 @@
 {
-const VERSION = '0.1.4-test1';
+const VERSION = '0.1.4-test2';
 const SB_URL = 'https://ufvgktwbnwuuckmyyrib.supabase.co';
 const SB_KEY = 'sb_publishable_nJA_HbTQNMyEl1eV2yjSQA__nWhROtm';
 const VAPID_PUB = 'BAn0XGtFtdaZQobit-vqqHgjJCuvEDPe5kKn52hcsr_-mB_72JKLzNLKiErghudolyrVmOQ6GqW_7_1IHo0D5nI';
@@ -395,7 +395,7 @@ function b64u(s) { const p = '='.repeat((4 - s.length % 4) % 4); const b = atob(
 async function refreshPushState() {
   const st = $('pushState'); $('iosHint').hidden = !(isIOS && !standalone);
   if (!('PushManager' in window) || !('Notification' in window)) { st.textContent = isIOS && !standalone ? 'Bu cihazda bildirim için uygulamayı önce ana ekrana eklemelisin.' : 'Bu tarayıcı bildirim desteklemiyor.'; $('pushOn').hidden = true; $('pushTest').hidden = true; return; }
-  if (Notification.permission === 'denied') { st.textContent = 'Bildirimler bu cihazda engellenmiş. Telefon/tarayıcı ayarlarından Buddhaome için bildirimlere izin ver.'; $('pushOn').hidden = true; $('pushTest').hidden = true; return; }
+  if (Notification.permission === 'denied') { st.textContent = 'Bildirimler bu cihazda engellenmiş. Telefon/tarayıcı ayarlarından Buddhahome için bildirimlere izin ver.'; $('pushOn').hidden = true; $('pushTest').hidden = true; return; }
   const sub = swReg ? await swReg.pushManager.getSubscription().catch(() => null) : null;
   st.textContent = sub && Notification.permission === 'granted' ? 'Bu cihazda bildirimler açık ✓' : 'Bu cihazda bildirimler kapalı.';
   $('pushOn').hidden = !!(sub && Notification.permission === 'granted'); $('pushTest').hidden = !sub;
@@ -419,13 +419,13 @@ $('pushTest').onclick = async () => { await ins('tasks', { text: 'Deneme bildiri
 /* ---------- release notes ---------- */
 const NOTES = [
   ['0.1.4', 'Aylık raporlar ve doğru logo', [
-    'Uygulamanın adı ve logosu düzeltildi: Buddhaome.',
+    'Uygulamanın yeni adı ve logosu: Buddhahome.',
     'Bütçe sayfasının altında Aylık raporlar bölümü: yıllık toplamlar, her ayın geliri, gideri ve kalanı.',
     'Bir aya dokununca o ayın kategorilere göre giderleri açılır.',
     'Bütçe ve Aylık raporlar kutuları sırayla açılır: biri açılınca diğeri kapanır.'
   ]],
-  ['0.1.3', 'Buddhaome: yeni logo ve renkler', [
-    'Uygulamanın yeni adı ve logosu: Buddhaome.',
+  ['0.1.3', 'Buddhahome: yeni logo ve renkler', [
+    'Uygulamanın yeni adı ve logosu: Buddhahome.',
     'Renkler logoya uygun koyu yeşil tonlarına geçti.',
     'Ana ekrandaki uygulama simgesi de yeni logo oldu (simgeyi yenilemek için ana ekrandan silip tekrar eklemeniz gerekebilir).',
     'Yeni sürüm çıktığında uygulama kendini otomatik yeniler; eski parçaların takılı kalması sorunu giderildi.'
@@ -485,7 +485,7 @@ async function start(session) {
   S.me = session.user.id;
   $('login').hidden = true; $('appWrap').hidden = false; $('setOpen').hidden = false; $('status').textContent = 'Yükleniyor…';
   const { data: me } = await sb.from('members').select('*').eq('id', S.me).maybeSingle();
-  if (!me) { $('status').textContent = ''; $('appWrap').hidden = true; $('login').hidden = false; $('lgMsg').className = 'msg err'; $('lgMsg').textContent = 'Bu hesap Buddhaome ailesine ekli değil (uygulama iki kişiliktir).'; return; }
+  if (!me) { $('status').textContent = ''; $('appWrap').hidden = true; $('login').hidden = false; $('lgMsg').className = 'msg err'; $('lgMsg').textContent = 'Bu hesap Buddhahome ailesine ekli değil (uygulama iki kişiliktir).'; return; }
   await reload('members');
   await Promise.all(Object.keys(TABLES).map(reload));
   S.ready = true; $('status').textContent = ''; route(); renderAll(); maybeShowNotes();

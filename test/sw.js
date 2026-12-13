@@ -1,4 +1,4 @@
-const CACHE = 'evimiz-test-0.1.4a';
+const CACHE = 'evimiz-test-0.1.4b';
 const FILES = ['./', './index.html', './app.js', './manifest.webmanifest', './purify.min.js', './logo.png'];
 
 self.addEventListener('install', e => {
@@ -19,8 +19,8 @@ self.addEventListener('fetch', e => {
 });
 self.addEventListener('push', e => {
   let d = {};
-  try { d = e.data.json(); } catch (_) { d = { title: 'Buddhaome', body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Buddhaome', {
+  try { d = e.data.json(); } catch (_) { d = { title: 'Buddhahome', body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Buddhahome', {
     body: d.body || '', tag: d.tag, icon: 'icon-192.png', badge: 'icon-192.png', renotify: true, requireInteraction: true, vibrate: [200, 100, 200]
   }));
 });
