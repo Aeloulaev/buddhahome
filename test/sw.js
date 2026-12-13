@@ -1,4 +1,4 @@
-const CACHE = 'evimiz-test-0.1.2a';
+const CACHE = 'evimiz-test-0.1.3a';
 const FILES = ['./', './index.html', './app.js', './manifest.webmanifest', './purify.min.js'];
 
 self.addEventListener('install', e => {
@@ -11,11 +11,11 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  e.respondWith(fetch(e.request).then(r => {
+  e.respondWith(fetch(u.href, { cache: 'no-cache', credentials: 'same-origin' }).then(r => {
     const copy = r.clone();
-    caches.open(CACHE).then(c => c.put(e.request, copy));
+    if (r.ok) caches.open(CACHE).then(c => c.put(e.request, copy));
     return r;
-  }).catch(() => caches.match(e.request).then(r => r || caches.match('./index.html'))));
+  }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('./index.html'))));
 });
 self.addEventListener('push', e => {
   let d = {};

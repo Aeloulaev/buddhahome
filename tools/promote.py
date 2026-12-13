@@ -6,6 +6,7 @@ ver = sys.argv[1]
 h = (t / 'index.html').read_text()
 h = re.sub(r'<div class="testbar">.*?</div>\n', '', h, flags=re.S)
 h = h.replace('Buddhaome Test', 'Buddhaome').replace('../', '')
+h = re.sub(r'src="app\.js\?v=[^"]*"', f'src="app.js?v={ver}"', h)
 (root / 'index.html').write_text(h)
 a = (t / 'app.js').read_text()
 a = re.sub(r"const VERSION = '[^']*';", f"const VERSION = '{ver}';", a)

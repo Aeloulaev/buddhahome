@@ -1,5 +1,5 @@
 {
-const VERSION = '0.1.2-test1';
+const VERSION = '0.1.3-test1';
 const SB_URL = 'https://ufvgktwbnwuuckmyyrib.supabase.co';
 const SB_KEY = 'sb_publishable_nJA_HbTQNMyEl1eV2yjSQA__nWhROtm';
 const VAPID_PUB = 'BAn0XGtFtdaZQobit-vqqHgjJCuvEDPe5kKn52hcsr_-mB_72JKLzNLKiErghudolyrVmOQ6GqW_7_1IHo0D5nI';
@@ -27,6 +27,9 @@ const CATS_IN = ['Maaş', 'Ek gelir', 'Diğer'];
 let swReg = null;
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').then(r => { swReg = r; refreshPushState(); }).catch(e => console.error(e));
+  let reloaded = false; const hadCtrl = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtrl && !reloaded) { reloaded = true; location.reload(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && swReg) swReg.update().catch(() => {}); });
 }
 
 /* ---------- toast ---------- */
@@ -379,6 +382,9 @@ $('pushTest').onclick = async () => { await ins('tasks', { text: 'Deneme bildiri
 
 /* ---------- release notes ---------- */
 const NOTES = [
+  ['0.1.3', 'Güncellemeler artık hemen geliyor', [
+    'Yeni sürüm çıktığında uygulama kendini otomatik yeniler; eski parçaların takılı kalması sorunu giderildi.'
+  ]],
   ['0.1.2', 'Küçük düzeltmeler', [
     'Üstte çıkan bildirim yazıları artık beyaz ve okunaklı.',
     'Yenilikler penceresi her güncellemeden sonra her kişiye yalnızca bir kez çıkar.',
