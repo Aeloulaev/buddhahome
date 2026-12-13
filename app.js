@@ -359,7 +359,7 @@ function b64u(s) { const p = '='.repeat((4 - s.length % 4) % 4); const b = atob(
 async function refreshPushState() {
   const st = $('pushState'); $('iosHint').hidden = !(isIOS && !standalone);
   if (!('PushManager' in window) || !('Notification' in window)) { st.textContent = isIOS && !standalone ? 'Bu cihazda bildirim için uygulamayı önce ana ekrana eklemelisin.' : 'Bu tarayıcı bildirim desteklemiyor.'; $('pushOn').hidden = true; $('pushTest').hidden = true; return; }
-  if (Notification.permission === 'denied') { st.textContent = 'Bildirimler bu cihazda engellenmiş. Telefon/tarayıcı ayarlarından Buddhaome için bildirimlere izin ver.'; $('pushOn').hidden = true; $('pushTest').hidden = true; return; }
+  if (Notification.permission === 'denied') { st.textContent = 'Bildirimler bu cihazda engellenmiş. Telefon/tarayıcı ayarlarından Budhahome için bildirimlere izin ver.'; $('pushOn').hidden = true; $('pushTest').hidden = true; return; }
   const sub = swReg ? await swReg.pushManager.getSubscription().catch(() => null) : null;
   st.textContent = sub && Notification.permission === 'granted' ? 'Bu cihazda bildirimler açık ✓' : 'Bu cihazda bildirimler kapalı.';
   $('pushOn').hidden = !!(sub && Notification.permission === 'granted'); $('pushTest').hidden = !sub;
@@ -382,7 +382,10 @@ $('pushTest').onclick = async () => { await ins('tasks', { text: 'Deneme bildiri
 
 /* ---------- release notes ---------- */
 const NOTES = [
-  ['0.1.3', 'Güncellemeler artık hemen geliyor', [
+  ['0.1.3', 'Budhahome: yeni logo ve renkler', [
+    'Uygulamanın yeni adı ve logosu: Budhahome.',
+    'Renkler logoya uygun koyu yeşil tonlarına geçti.',
+    'Ana ekrandaki uygulama simgesi de yeni logo oldu (simgeyi yenilemek için ana ekrandan silip tekrar eklemeniz gerekebilir).',
     'Yeni sürüm çıktığında uygulama kendini otomatik yeniler; eski parçaların takılı kalması sorunu giderildi.'
   ]],
   ['0.1.2', 'Küçük düzeltmeler', [
@@ -390,8 +393,8 @@ const NOTES = [
     'Yenilikler penceresi her güncellemeden sonra her kişiye yalnızca bir kez çıkar.',
     'Üst paneldeki gazete simgesine dokunarak yeniliklere istediğin zaman bakabilirsin.'
   ]],
-  ['0.1.1', 'Buddhaome’a hoş geldiniz', [
-    'Uygulamanın yeni adı Buddhaome, görünümü artık koyu.',
+  ['0.1.1', 'Yeni görünüm ve özellikler', [
+    'Uygulamanın görünümü artık koyu.',
     'Alışverişte birden çok liste: Market, Pazar, İleride alacaklarımız ve kendi açtığınız listeler.',
     'Ürünlere not ve birden çok link ekleyebilirsiniz; link simgesine dokunun.',
     'Notlar yenilendi: başlık, alt başlık, kalın, italik, madde, numaralı ve tikli listeler, tablo, sabitleme ve arama.',
@@ -440,7 +443,7 @@ async function start(session) {
   S.me = session.user.id;
   $('login').hidden = true; $('appWrap').hidden = false; $('setOpen').hidden = false; $('status').textContent = 'Yükleniyor…';
   const { data: me } = await sb.from('members').select('*').eq('id', S.me).maybeSingle();
-  if (!me) { $('status').textContent = ''; $('appWrap').hidden = true; $('login').hidden = false; $('lgMsg').className = 'msg err'; $('lgMsg').textContent = 'Bu hesap Buddhaome ailesine ekli değil (uygulama iki kişiliktir).'; return; }
+  if (!me) { $('status').textContent = ''; $('appWrap').hidden = true; $('login').hidden = false; $('lgMsg').className = 'msg err'; $('lgMsg').textContent = 'Bu hesap Budhahome ailesine ekli değil (uygulama iki kişiliktir).'; return; }
   await reload('members');
   await Promise.all(Object.keys(TABLES).map(reload));
   S.ready = true; $('status').textContent = ''; route(); renderAll(); maybeShowNotes();

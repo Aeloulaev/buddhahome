@@ -1,16 +1,16 @@
 {
-  "name": "Buddhaome Test",
-  "short_name": "Buddhaome Test",
+  "name": "Budhahome Test",
+  "short_name": "Budhahome Test",
   "description": "Ailemizin takvimi, görevleri, alışveriş listesi, bütçesi ve notları",
   "lang": "tr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#15101a",
-  "theme_color": "#15101a",
+  "background_color": "#0e1813",
+  "theme_color": "#0e1813",
   "icons": [
-    {"src": "../icon-192.png", "sizes": "192x192", "type": "image/png"},
-    {"src": "../icon-512.png", "sizes": "512x512", "type": "image/png"},
-    {"src": "../icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
   ]
 }
