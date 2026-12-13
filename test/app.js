@@ -1,5 +1,5 @@
 {
-const VERSION = '0.1.4-test2';
+const VERSION = '0.1.4-test3';
 const SB_URL = 'https://ufvgktwbnwuuckmyyrib.supabase.co';
 const SB_KEY = 'sb_publishable_nJA_HbTQNMyEl1eV2yjSQA__nWhROtm';
 const VAPID_PUB = 'BAn0XGtFtdaZQobit-vqqHgjJCuvEDPe5kKn52hcsr_-mB_72JKLzNLKiErghudolyrVmOQ6GqW_7_1IHo0D5nI';
@@ -20,7 +20,7 @@ const ts = s => s ? new Date(s).getTime() : 0;
 const ls = { get(k, d) { try { const v = localStorage.getItem('evimiz.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('evimiz.' + k, JSON.stringify(v)); } catch (e) {} } };
 $('ver').textContent = 'v' + VERSION; $('ver2').textContent = VERSION;
 
-const S = { me: null, members: {}, events: [], tasks: [], shop: [], shop_lists: [], notes: [], tx: [], ready: false };
+const S = { me: null, members: {}, events: [], tasks: [], shop: [], shop_lists: [], notes: [], tx: [], accounts: [], categories: [], recurring: [], bills: [], debts: [], goals: [], rates: [], ready: false };
 const CATS_OUT = ['Market', 'Faturalar', 'Kira', 'Ulaşım', 'Sağlık', 'Çocuk', 'Eğlence', 'Giyim', 'Yemek', 'Diğer'];
 const CATS_IN = ['Maaş', 'Ek gelir', 'Diğer'];
 
@@ -94,7 +94,7 @@ function fail(e) { console.error(e); toast('Kaydedilemedi: ' + (e.message || 'ba
 async function ins(t, row) { const { error } = await sb.from(t).insert(row); if (error) fail(error); else await reload(t); return !error; }
 async function upd(t, id, row) { const { error } = await sb.from(t).update(row).eq('id', id); if (error) fail(error); else await reload(t); }
 async function del(t, id) { const { error } = await sb.from(t).delete().eq('id', id); if (error) fail(error); else await reload(t); }
-const TABLES = { events: 'date', tasks: 'created_at', shop: 'created_at', shop_lists: 'sort', tx: 'date', notes: 'updated_at' };
+const TABLES = { events: 'date', tasks: 'created_at', shop: 'created_at', shop_lists: 'sort', tx: 'date', notes: 'updated_at', accounts: 'sort', categories: 'sort', recurring: 'created_at', bills: 'due_date', debts: 'created_at', goals: 'created_at', rates: 'code' };
 async function reload(t) {
   if (t === 'members') { const { data } = await sb.from('members').select('*'); if (data) { S.members = Object.fromEntries(data.map(m => [m.id, m])); const mp = S.members[S.me]?.prefs; if (mp && !$('setDlg').open) { applyPrefs(mp); ls.set('prefs', mp); } } }
   else { const { data, error } = await sb.from(t).select('*').order(TABLES[t], { ascending: false }).limit(2000); if (error) { console.error(error); return; } const prev = S[t]; S[t] = data; if (t === 'tasks') checkNewTasks(prev, data); }
@@ -105,19 +105,22 @@ async function reload(t) {
 let calM = new Date(); calM.setDate(1); let selDay = ymd(new Date());
 function evsOn(day) { return S.events.filter(e => e.date === day).sort((a, b) => (a.time || '').localeCompare(b.time || '')); }
 function evLi(e, showDate) { const w = e.who === 'ortak' ? '<span class="pill o">Ortak</span>' : `<span class="pill">${esc(nameOf(e.who))}</span>`; return `<li><div class="t"><b>${esc(e.title)}</b><div class="s">${showDate ? esc(trDate(e.date)) + ' · ' : ''}${e.time ? esc(e.time) : 'Tüm gün'}${e.note ? ' · ' + esc(e.note) : ''}</div></div>${w}<button class="icon" data-ed="${esc(e.id)}" aria-label="Düzenle">✎</button></li>`; }
+// Ödenmemiş, son günü 3 gün içinde ya da geçmiş faturalar: kendi gününde; gecikmişler ayrıca bugünde görünür.
+function billsOn(day, today) { return calBills().filter(b => b.due_date === day || (day === today && b.due_date < today)); }
 function renderCal() {
   $('mon').textContent = AY[calM.getMonth()] + ' ' + calM.getFullYear();
   const start = new Date(calM); start.setDate(1 - ((calM.getDay() + 6) % 7));
   const today = ymd(new Date()); let h = GUN.map(g => `<div class="h">${g}</div>`).join('');
   for (let i = 0; i < 42; i++) {
-    const d = new Date(start); d.setDate(start.getDate() + i); const k = ymd(d); const ev = evsOn(k);
-    h += `<button data-d="${k}" class="${d.getMonth() !== calM.getMonth() ? 'x ' : ''}${k === today ? 'today ' : ''}${k === selDay ? 'sel' : ''}" aria-label="${esc(trDate(k))}, ${ev.length} etkinlik">${d.getDate()}<span class="dots">${ev.slice(0, 3).map(e => `<i class="${e.who === 'ortak' ? '' : 'p'}"></i>`).join('')}</span></button>`;
+    const d = new Date(start); d.setDate(start.getDate() + i); const k = ymd(d); const ev = evsOn(k); const bn = billsOn(k, today).length;
+    h += `<button data-d="${k}" class="${d.getMonth() !== calM.getMonth() ? 'x ' : ''}${k === today ? 'today ' : ''}${k === selDay ? 'sel' : ''}" aria-label="${esc(trDate(k))}, ${ev.length} etkinlik${bn ? ', ' + bn + ' fatura' : ''}">${d.getDate()}<span class="dots">${bn ? '<i class="b"></i>' : ''}${ev.slice(0, bn ? 2 : 3).map(e => `<i class="${e.who === 'ortak' ? '' : 'p'}"></i>`).join('')}</span></button>`;
   }
   $('cal').innerHTML = h;
   $('dayT').textContent = trDate(selDay);
-  const de = evsOn(selDay); $('dayL').innerHTML = de.length ? de.map(e => evLi(e)).join('') : '<li class="empty">Bu gün için etkinlik yok.</li>';
+  const de = evsOn(selDay), db = billsOn(selDay, today); $('dayL').innerHTML = de.length || db.length ? db.map(b => billLine(b, true)).join('') + de.map(e => evLi(e)).join('') : '<li class="empty">Bu gün için etkinlik yok.</li>';
   const up = S.events.filter(e => e.date >= today).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))).slice(0, 8);
-  $('upL').innerHTML = up.length ? up.map(e => evLi(e, true)).join('') : '<li class="empty">Yaklaşan etkinlik yok.</li>';
+  const ub = calBills().sort((a, b) => a.due_date.localeCompare(b.due_date));
+  $('upL').innerHTML = up.length || ub.length ? ub.map(b => billLine(b, true)).join('') + up.map(e => evLi(e, true)).join('') : '<li class="empty">Yaklaşan etkinlik yok.</li>';
 }
 $('cal').onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; selDay = b.dataset.d; const d = parseD(selDay); if (d.getMonth() !== calM.getMonth()) calM = new Date(d.getFullYear(), d.getMonth(), 1); renderCal(); };
 $('pm').onclick = () => { calM.setMonth(calM.getMonth() - 1); renderCal(); };
@@ -225,63 +228,345 @@ $('itX').onclick = () => $('itDlg').close();
 $('itF').onsubmit = async e => { e.preventDefault(); if ($('itU').value.trim()) addLinkFromInputs(); const name = $('itN').value.trim(); if (!name) return; $('itDlg').close(); await upd('shop', itEdit, { name, qty: $('itQ').value.trim(), note: $('itNote').value.trim(), links: itLinks }); toast('Ürün kaydedildi'); };
 $('shClr').onclick = async () => { const ids = S.shop.filter(s => s.done && listOf(s) === curList).map(s => s.id); if (!ids.length) return; const { error } = await sb.from('shop').delete().in('id', ids); if (error) fail(error); else reload('shop'); };
 
-/* ---------- budget ---------- */
-let bM = new Date(); bM.setDate(1); let txKind = 'gider';
-function setCats() { const c = txKind === 'gider' ? CATS_OUT : CATS_IN; $('txC').innerHTML = c.map(x => `<option>${esc(x)}</option>`).join(''); }
-$('txK').onclick = e => { const b = e.target.closest('button'); if (!b) return; txKind = b.dataset.k; [...$('txK').children].forEach(x => x.classList.toggle('on', x === b)); setCats(); };
-setCats(); $('txD').value = ymd(new Date());
-function renderBudget() {
-  const pre = bM.getFullYear() + '-' + pad(bM.getMonth() + 1); $('bmon').textContent = AY[bM.getMonth()] + ' ' + bM.getFullYear();
-  const l = S.tx.filter(t => (t.date || '').startsWith(pre)).sort((a, b) => b.date.localeCompare(a.date) || (ts(b.created_at) - ts(a.created_at)));
-  const inn = l.filter(t => t.kind === 'gelir').reduce((s, t) => s + (+t.amount || 0), 0), out = l.filter(t => t.kind === 'gider').reduce((s, t) => s + (+t.amount || 0), 0);
-  $('sIn').textContent = tl0(inn); $('sOut').textContent = tl0(out); $('sNet').textContent = tl0(inn - out); $('sNet').className = inn - out < 0 ? 'minus' : 'plus';
-  const by = {}; l.filter(t => t.kind === 'gider').forEach(t => by[t.cat] = (by[t.cat] || 0) + (+t.amount || 0)); const ks = Object.entries(by).sort((a, b) => b[1] - a[1]); const mx = ks[0]?.[1] || 1;
-  $('bars').innerHTML = ks.length ? ks.map(([k, v]) => `<div class="bar"><span>${esc(k)}</span><span class="f" style="width:${Math.max(2, v / mx * 100)}%"></span><span>${esc(tl(v))}</span></div>`).join('') : '<p class="empty">Bu ay gider yok.</p>';
-  $('txL').innerHTML = l.length ? l.map(t => `<li><div class="t"><b>${esc(t.cat)}</b>${t.note ? ' · ' + esc(t.note) : ''}<div class="s">${esc(trDate(t.date))} · ${esc(nameOf(t.by))}</div></div><span class="${t.kind === 'gelir' ? 'plus' : 'minus'}">${t.kind === 'gelir' ? '+' : '−'}${esc(tl(t.amount))}</span><button class="icon" data-txdel="${esc(t.id)}" aria-label="Sil">✕</button></li>`).join('') : '<li class="empty">Bu ay kayıt yok.</li>';
+/* ---------- finance: helpers ---------- */
+const CUR = { TRY: '₺ Türk lirası', USD: '$ Dolar', EUR: '€ Euro', GBP: '£ Sterlin', XAU: 'Gram altın' };
+const ACC_T = { nakit: 'Nakit', banka: 'Banka', kart: 'Kredi kartı', birikim: 'Birikim' };
+const PALETTE = ['#6cbe92', '#a9cdb8', '#e8b04b', '#e2725b', '#5b9bd5', '#d16ba5', '#f2c94c', '#9b7be0', '#4fc1c6', '#f08a5d', '#93ab9d', '#c9d46c'];
+const todayS = () => ymd(new Date());
+function num(v) { let s = String(v ?? '').trim().replace(/\s|₺/g, ''); if (!s) return NaN; if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); return Number(s); }
+function money(n, cur = 'TRY', dec = 2) { n = +n || 0; if (cur === 'XAU') return n.toLocaleString('tr-TR', { maximumFractionDigits: 3 }) + ' gr altın'; try { return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: cur, maximumFractionDigits: dec, minimumFractionDigits: dec ? undefined : 0 }).format(n); } catch (e) { return n.toFixed(2) + ' ' + cur; } }
+const accById = id => S.accounts.find(a => a.id === id);
+const curOf = t => accById(t.account_id)?.currency || 'TRY';
+function rate(cur) { if (!cur || cur === 'TRY') return 1; const r = S.rates.find(x => x.code === cur); return r ? +r.try_rate : null; }
+function toTRY(amount, cur) { const r = rate(cur); return r == null ? 0 : (+amount || 0) * r; }
+const txTRY = t => toTRY(t.amount, curOf(t));
+const cats = kind => S.categories.filter(c => c.kind === kind && !c.archived).sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name, 'tr'));
+function catColor(name, kind) { const c = S.categories.find(x => x.name === name && x.kind === (kind || 'gider')); return c?.color || '#93ab9d'; }
+const catNames = kind => { const l = cats(kind).map(c => c.name); return l.length ? l : (kind === 'gider' ? CATS_OUT : CATS_IN); };
+const activeAccs = () => S.accounts.filter(a => !a.archived).sort((a, b) => a.sort - b.sort || ts(a.created_at) - ts(b.created_at));
+const accOpts = (sel, withNone) => (withNone ? '<option value="">Hesap seçme</option>' : '') + activeAccs().map(a => `<option value="${esc(a.id)}" ${a.id === sel ? 'selected' : ''}>${esc(a.name)}${a.currency !== 'TRY' ? ' (' + esc(a.currency) + ')' : ''}</option>`).join('');
+function addMonths(dateS, n) { const d = parseD(dateS); const day = d.getDate(); const t = new Date(d.getFullYear(), d.getMonth() + n, 1); const last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(); t.setDate(Math.min(day, last)); return ymd(t); }
+async function tick() { try { await sb.rpc('finance_tick'); } catch (e) {} }
+
+/* ---------- generic form dialog ---------- */
+let fSave = null, fDelete = null;
+function openForm(title, html, onSave, onDelete, okText) {
+  $('fH').textContent = title; $('fBody').innerHTML = html; $('fErr').textContent = ''; fSave = onSave; fDelete = onDelete;
+  $('fDel').hidden = !onDelete; $('fOk').hidden = !onSave; $('fOk').textContent = okText || 'Kaydet'; if (!$('fDlg').open) $('fDlg').showModal();
 }
+const fv = id => $(id)?.value ?? '';
+$('fX').onclick = () => $('fDlg').close();
+$('fF').onsubmit = async e => { e.preventDefault(); if (!fSave) return; try { const r = await fSave(); if (r !== false) $('fDlg').close(); } catch (err) { $('fErr').textContent = err.message || String(err); } };
+$('fDel').onclick = async () => { if (!fDelete) return; const r = await fDelete(); if (r !== false) $('fDlg').close(); };
+function need(cond, msg) { if (!cond) throw new Error(msg); }
+async function q(p) { const { data, error } = await p; if (error) throw error; return data; }
+
+/* ---------- accordion ---------- */
+function setAcc(which) {
+  document.querySelectorAll('#v-butce [data-acc]').forEach(sec => { const on = sec.dataset.acc === which; sec.querySelector('.acchead').setAttribute('aria-expanded', on); sec.querySelector('.accbody').hidden = !on; });
+  ls.set('acc', which); renderFinance();
+}
+document.querySelectorAll('#v-butce [data-acc] .acchead').forEach(h => h.onclick = () => { const sec = h.closest('[data-acc]'); setAcc(sec.querySelector('.accbody').hidden ? sec.dataset.acc : ''); });
+const isOpen = k => { const s = document.querySelector(`#v-butce [data-acc="${k}"] .accbody`); return s && !s.hidden; };
+
+/* ---------- budget month ---------- */
+let bM = new Date(); bM.setDate(1); let txKind = 'gider';
+function setTxForm() {
+  const tr = txKind === 'transfer';
+  $('txC').hidden = tr; $('txC').innerHTML = tr ? '' : catNames(txKind).map(x => `<option>${esc(x)}</option>`).join('');
+  const keepA = $('txAcc').value, keepT = $('txTo').value;
+  $('txAcc').innerHTML = accOpts(keepA, !tr); $('txTo').innerHTML = accOpts(keepT, false);
+  if (!keepA && activeAccs()[0] && tr) $('txAcc').value = activeAccs()[0].id;
+  $('txAccL').textContent = tr ? 'Hangi hesaptan' : 'Hesap'; $('txToBox').hidden = !tr;
+  const a = accById($('txAcc').value), b = accById($('txTo').value);
+  $('txToAmtBox').hidden = !(tr && a && b && a.currency !== b.currency);
+  const kart = txKind === 'gider' && a?.type === 'kart'; $('txInstBox').hidden = !kart;
+  if (kart && $('txInst').options.length < 2) $('txInst').innerHTML = '<option value="1">Tek çekim</option>' + [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 24].map(n => `<option value="${n}">${n} taksit</option>`).join('');
+  $('txA').placeholder = 'Tutar' + (a && a.currency !== 'TRY' ? ' (' + a.currency + ')' : ' (₺)');
+}
+$('txK').onclick = e => { const b = e.target.closest('button'); if (!b) return; txKind = b.dataset.k; [...$('txK').children].forEach(x => x.classList.toggle('on', x === b)); setTxForm(); };
+$('txAcc').onchange = setTxForm; $('txTo').onchange = setTxForm;
+$('txD').value = todayS();
 $('bpm').onclick = () => { bM.setMonth(bM.getMonth() - 1); renderBudget(); };
 $('bnm').onclick = () => { bM.setMonth(bM.getMonth() + 1); renderBudget(); };
 $('txF').onsubmit = async e => {
-  e.preventDefault(); const amount = Math.round(parseFloat(String($('txA').value).replace(',', '.')) * 100) / 100; if (!(amount > 0)) return;
-  const d = { kind: txKind, amount, cat: $('txC').value, date: $('txD').value || ymd(new Date()), note: $('txN').value.trim() };
-  $('txA').value = ''; $('txN').value = ''; if (await ins('tx', d)) toast('Kaydedildi: ' + tl(amount));
+  e.preventDefault(); const amount = Math.round(num($('txA').value) * 100) / 100; if (!(amount > 0)) { toast('Geçerli bir tutar yaz'); return; }
+  const date = $('txD').value || todayS(), note = $('txN').value.trim(), account_id = $('txAcc').value || null;
+  try {
+    if (txKind === 'transfer') {
+      const to = $('txTo').value; if (!account_id || !to || to === account_id) { toast('İki farklı hesap seç'); return; }
+      const toAmt = $('txToAmtBox').hidden ? null : num($('txToAmt').value); if (!$('txToAmtBox').hidden && !(toAmt > 0)) { toast('Karşı hesaba geçen tutarı yaz'); return; }
+      await q(sb.from('tx').insert({ kind: 'transfer', amount, cat: 'Aktarım', date, note, account_id, to_account_id: to, to_amount: toAmt }));
+    } else {
+      const n = +($('txInstBox').hidden ? 1 : $('txInst').value) || 1;
+      if (n > 1) {
+        const g = crypto.randomUUID(); const per = Math.floor(amount / n * 100) / 100; const first = Math.round((amount - per * (n - 1)) * 100) / 100;
+        await q(sb.from('tx').insert(Array.from({ length: n }, (_, i) => ({ kind: 'gider', amount: i ? per : first, cat: $('txC').value, date: addMonths(date, i), note: (note ? note + ' · ' : '') + `taksit ${i + 1}/${n}`, account_id, group_id: g, inst_no: i + 1, inst_total: n }))));
+      } else await q(sb.from('tx').insert({ kind: txKind, amount, cat: $('txC').value, date, note, account_id }));
+    }
+    $('txA').value = ''; $('txN').value = ''; $('txToAmt').value = ''; $('txInst').value = '1'; await reload('tx'); toast('Kaydedildi');
+  } catch (err) { fail(err); }
 };
-$('txL').onclick = e => { const b = e.target.closest('[data-txdel]'); if (b) del('tx', b.dataset.txdel); };
+function txLine(t, showDate) {
+  const a = accById(t.account_id), b = accById(t.to_account_id), cur = curOf(t);
+  if (t.kind === 'transfer') return `<li><div class="t"><b>Aktarım</b> · ${esc(a?.name || '?')} → ${esc(b?.name || '?')}${t.note ? ' · ' + esc(t.note) : ''}<div class="s">${esc(trDate(t.date))} · ${esc(nameOf(t.by))}</div></div><span>${esc(money(t.amount, cur))}</span><button class="icon" data-txdel="${esc(t.id)}" aria-label="Sil">✕</button></li>`;
+  return `<li><div class="t"><b><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${esc(catColor(t.cat, t.kind))};margin-inline-end:6px"></i>${esc(t.cat)}</b>${t.note ? ' · ' + esc(t.note) : ''}<div class="s">${showDate !== false ? esc(trDate(t.date)) + ' · ' : ''}${esc(nameOf(t.by))}${a ? ' · ' + esc(a.name) : ''}${t.recurring_id ? ' · düzenli' : ''}</div></div><span class="${t.kind === 'gelir' ? 'plus' : 'minus'}">${t.kind === 'gelir' ? '+' : '−'}${esc(money(t.amount, cur))}</span><button class="icon" data-txdel="${esc(t.id)}" aria-label="Sil">✕</button></li>`;
+}
+function renderBudget() {
+  if (!$('txAcc').options.length || $('txC').options.length === 0 && txKind !== 'transfer') setTxForm();
+  const pre = bM.getFullYear() + '-' + pad(bM.getMonth() + 1); $('bmon').textContent = AY[bM.getMonth()] + ' ' + bM.getFullYear();
+  const l = S.tx.filter(t => (t.date || '').startsWith(pre)).sort((a, b) => b.date.localeCompare(a.date) || (ts(b.created_at) - ts(a.created_at)));
+  const inn = l.filter(t => t.kind === 'gelir').reduce((s, t) => s + txTRY(t), 0), out = l.filter(t => t.kind === 'gider').reduce((s, t) => s + txTRY(t), 0);
+  $('sIn').textContent = tl0(inn); $('sOut').textContent = tl0(out); $('sNet').textContent = tl0(inn - out); $('sNet').className = inn - out < 0 ? 'minus' : 'plus';
+  const by = {}; l.filter(t => t.kind === 'gider').forEach(t => by[t.cat] = (by[t.cat] || 0) + txTRY(t));
+  const rows = cats('gider').filter(c => by[c.name] || c.monthly_limit).map(c => [c.name, by[c.name] || 0, +c.monthly_limit || 0, c.color]);
+  Object.keys(by).filter(k => !rows.some(r => r[0] === k)).forEach(k => rows.push([k, by[k], 0, catColor(k)]));
+  rows.sort((a, b) => b[1] - a[1]); const mx = Math.max(1, ...rows.map(r => r[1]));
+  $('bars').innerHTML = rows.length ? rows.map(([k, v, lim, col]) => { const p = lim ? v / lim : v / mx; const cls = lim ? (p >= 1 ? 'over' : p >= .8 ? 'warn' : '') : ''; return `<div class="lim"><div class="h"><b><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${esc(col)};margin-inline-end:6px"></i>${esc(k)}</b><span>${esc(tl(v))}${lim ? ` / ${esc(tl0(lim))} <span class="tag">%${Math.round(p * 100)}</span>` : ''}</span></div><div class="prog ${cls}"><span style="width:${Math.min(100, Math.max(1, p * 100))}%;${lim ? '' : 'background:' + esc(col)}"></span></div></div>`; }).join('') : '<p class="empty">Bu ay gider yok. “Düzenle” ile kategorilere aylık limit koyabilirsin.</p>';
+  $('txL').innerHTML = l.length ? l.map(t => txLine(t)).join('') : '<li class="empty">Bu ay kayıt yok.</li>';
+}
+async function delTx(id) {
+  const t = S.tx.find(x => x.id === id); if (!t) return;
+  if (t.group_id) { openForm('Taksitli alışverişi sil', `<p>Bu alışverişin ${t.inst_total} taksitinin hepsi silinecek.</p>`, async () => { await q(sb.from('tx').delete().eq('group_id', t.group_id)); await reload('tx'); toast('Taksitler silindi'); }, null, 'Hepsini sil'); return; }
+  try { await q(sb.from('tx').delete().eq('id', id)); const b = S.bills.find(x => x.tx_id === id); if (b) await q(sb.from('bills').update({ paid: false, paid_at: null, tx_id: null }).eq('id', b.id)); await reload('tx'); } catch (e) { fail(e); }
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-txdel]'); if (b) delTx(b.dataset.txdel); });
 
-/* ---------- budget accordion + monthly reports ---------- */
-let rY = new Date().getFullYear();
-function setAcc(which) {
-  const b = which === 'b'; $('accBh').setAttribute('aria-expanded', b); $('accBb').hidden = !b; $('accRh').setAttribute('aria-expanded', !b); $('accRb').hidden = b; ls.set('acc', which);
-  if (!b) renderReports();
+/* ---------- categories ---------- */
+let catKind = 'gider';
+function catListForm() {
+  const l = S.categories.filter(c => c.kind === catKind).sort((a, b) => a.archived - b.archived || a.sort - b.sort);
+  openForm('Kategoriler', `<div class="seg" id="ckSeg"><button type="button" data-k="gider" class="${catKind === 'gider' ? 'on' : ''}">Gider</button><button type="button" data-k="gelir" class="${catKind === 'gelir' ? 'on' : ''}">Gelir</button></div>
+    <ul class="list" style="margin-top:8px">${l.map(c => `<li><i style="width:14px;height:14px;border-radius:4px;background:${esc(c.color)};flex:none"></i><div class="t"><span>${esc(c.name)}</span>${c.archived ? '<span class="tag">gizli</span>' : ''}<div class="s">${c.monthly_limit ? 'Aylık limit ' + esc(tl0(c.monthly_limit)) : 'Limit yok'}</div></div><button type="button" class="ghost" data-cat="${esc(c.id)}">Düzenle</button></li>`).join('')}</ul>
+    <div class="right"><button type="button" id="catNew">+ Yeni kategori</button></div>`, null, null);
+  $('ckSeg').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { catKind = b.dataset.k; catListForm(); } };
+  $('fBody').querySelectorAll('[data-cat]').forEach(b => b.onclick = () => catForm(S.categories.find(c => c.id === b.dataset.cat)));
+  $('catNew').onclick = () => catForm(null);
 }
-$('accBh').onclick = () => setAcc($('accBb').hidden ? 'b' : 'r');
-$('accRh').onclick = () => setAcc($('accRb').hidden ? 'r' : 'b');
-setAcc(ls.get('acc', 'b') === 'r' ? 'r' : 'b');
-$('rpy').onclick = () => { rY--; renderReports(); };
-$('rny').onclick = () => { rY++; renderReports(); };
+function colorPicker(sel) { return `<div class="clrs" id="clrs">${PALETTE.map(c => `<button type="button" data-c="${c}" class="${c === sel ? 'on' : ''}" style="background:${c}" aria-label="Renk ${c}"></button>`).join('')}</div><input type="hidden" id="fColor" value="${esc(sel)}">`; }
+function bindColor() { $('clrs').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; $('fColor').value = b.dataset.c; $('clrs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); }; }
+function catForm(c) {
+  openForm(c ? 'Kategoriyi düzenle' : 'Yeni ' + (catKind === 'gider' ? 'gider' : 'gelir') + ' kategorisi', `<label for="fN">Ad</label><input id="fN" maxlength="40" value="${esc(c?.name || '')}" required>
+    <label>Renk</label>${colorPicker(c?.color || PALETTE[S.categories.length % PALETTE.length])}
+    ${(c?.kind || catKind) === 'gider' ? `<label for="fL">Aylık limit (₺, boş = limit yok)</label><input id="fL" inputmode="decimal" value="${c?.monthly_limit ? esc(String(+c.monthly_limit)) : ''}">` : ''}
+    ${c ? `<label><input type="checkbox" id="fArc" ${c.archived ? 'checked' : ''} style="width:auto;min-height:auto"> Listelerde gizle (eski kayıtlar silinmez)</label>` : ''}`,
+    async () => {
+      const name = fv('fN').trim(); need(name, 'Bir ad yaz'); const lim = $('fL') && fv('fL').trim() ? num(fv('fL')) : null; need(lim == null || lim >= 0, 'Limit geçerli değil');
+      const kind = c?.kind || catKind; need(!S.categories.some(x => x.kind === kind && x.name.toLocaleLowerCase('tr') === name.toLocaleLowerCase('tr') && x.id !== c?.id), 'Bu adda kategori zaten var');
+      const row = { name, color: fv('fColor'), monthly_limit: lim, archived: !!$('fArc')?.checked };
+      if (c) { await q(sb.from('categories').update(row).eq('id', c.id)); if (c.name !== name) { for (const t of ['tx', 'recurring', 'bills']) await q(sb.from(t).update({ cat: name }).eq('cat', c.name).eq(t === 'bills' ? 'cat' : 'kind', t === 'bills' ? c.name : kind)); } }
+      else await q(sb.from('categories').insert({ ...row, kind, sort: 100 + S.categories.length }));
+      await reload('categories'); if (c && c.name !== name) { await reload('tx'); await reload('recurring'); await reload('bills'); }
+      setTimeout(catListForm, 0); return false;
+    }, null);
+  bindColor();
+}
+$('catEdit').onclick = () => { catKind = 'gider'; catListForm(); };
+
+/* ---------- accounts ---------- */
+function accStats(a) {
+  const today = todayS(); let bal = +a.opening || 0, future = 0;
+  for (const t of S.tx) {
+    const past = t.date <= today;
+    if (t.account_id === a.id) { const v = +t.amount || 0; if (t.kind === 'gelir') past && (bal += v); else if (t.kind === 'gider') past ? (bal -= v) : (future += v); else if (t.kind === 'transfer') past && (bal -= v); }
+    if (t.kind === 'transfer' && t.to_account_id === a.id && past) bal += (t.to_amount != null ? +t.to_amount : +t.amount || 0);
+  }
+  const r = { bal, future };
+  if (a.type === 'kart') {
+    const d = new Date(); const sd = a.statement_day || 1; let start = new Date(d.getFullYear(), d.getMonth(), sd + 1); if (start > d) start = new Date(d.getFullYear(), d.getMonth() - 1, sd + 1);
+    const ss = ymd(start); r.period = S.tx.filter(t => t.account_id === a.id && t.kind === 'gider' && t.date >= ss && t.date <= today).reduce((s, t) => s + (+t.amount || 0), 0);
+    r.used = Math.max(0, -bal) + future;
+    if (a.due_day) { let due = new Date(d.getFullYear(), d.getMonth(), a.due_day); if (ymd(due) < today) due = new Date(d.getFullYear(), d.getMonth() + 1, a.due_day); r.due = ymd(due); }
+  }
+  return r;
+}
+function renderAccounts() {
+  let net = 0, card = 0;
+  const html = activeAccs().map(a => {
+    const st = accStats(a), tr = toTRY(st.bal, a.currency); net += tr; if (a.type === 'kart') card += Math.max(0, -tr) + toTRY(st.future, a.currency);
+    const lim = +a.card_limit || 0, p = lim ? st.used / lim : 0;
+    return `<button type="button" class="acard" data-acc-id="${esc(a.id)}" style="border-inline-start:5px solid ${esc(a.color)}"><span class="t"><b>${esc(a.name)}<span class="tag">${esc(ACC_T[a.type])}</span></b><span class="bal ${st.bal < 0 ? 'minus' : ''}">${esc(money(st.bal, a.currency))}</span></span>
+      ${a.currency !== 'TRY' ? `<span class="s">≈ ${esc(tl0(tr))}${rate(a.currency) == null ? ' · kur girilmemiş' : ''}</span>` : ''}
+      ${a.type === 'kart' ? `<span class="s">Bu dönem harcama ${esc(money(st.period, a.currency))}${st.future ? ' · gelecek taksitler ' + esc(money(st.future, a.currency)) : ''}${st.due ? ' · son ödeme ' + esc(trDate(st.due)) : ''}</span>${lim ? `<span class="s">Limit kullanımı ${esc(money(st.used, a.currency, 0))} / ${esc(money(lim, a.currency, 0))} · boş ${esc(money(Math.max(0, lim - st.used), a.currency, 0))}</span><span class="prog ${p >= 1 ? 'over' : p >= .8 ? 'warn' : ''}"><span style="width:${Math.min(100, p * 100)}%"></span></span>` : ''}` : ''}</button>`;
+  }).join('');
+  $('accL').innerHTML = html || '<p class="empty">Henüz hesap yok.</p>'; $('aNet').textContent = tl0(net); $('aCard').textContent = tl0(card);
+}
+$('accL').onclick = e => { const b = e.target.closest('[data-acc-id]'); if (b) accForm(accById(b.dataset.accId)); };
+$('accAdd').onclick = () => accForm(null);
+function accForm(a) {
+  const t = a?.type || 'banka';
+  openForm(a ? 'Hesabı düzenle' : 'Yeni hesap', `<label for="fN">Ad</label><input id="fN" maxlength="40" required value="${esc(a?.name || '')}" placeholder="ör. Ziraat, Bonus kart, Altın">
+    <div class="row"><div><label for="fT">Tür</label><select id="fT">${Object.entries(ACC_T).map(([k, v]) => `<option value="${k}" ${k === t ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+    <div><label for="fC">Para birimi</label><select id="fC">${Object.entries(CUR).map(([k, v]) => `<option value="${k}" ${k === (a?.currency || 'TRY') ? 'selected' : ''}>${v}</option>`).join('')}</select></div></div>
+    <label for="fO">Açılış bakiyesi${t === 'kart' ? ' (kart borcu varsa eksi yaz, ör. -2500)' : ''}</label><input id="fO" inputmode="decimal" value="${a ? esc(String(+a.opening)) : '0'}">
+    <div id="fCard" ${t === 'kart' ? '' : 'hidden'}><div class="row"><div><label for="fLim">Kart limiti</label><input id="fLim" inputmode="decimal" value="${a?.card_limit ? esc(String(+a.card_limit)) : ''}"></div><div><label for="fSd">Hesap kesim günü</label><input id="fSd" type="number" min="1" max="31" value="${a?.statement_day || ''}"></div><div><label for="fDd">Son ödeme günü</label><input id="fDd" type="number" min="1" max="31" value="${a?.due_day || ''}"></div></div></div>
+    <label>Renk</label>${colorPicker(a?.color || PALETTE[S.accounts.length % PALETTE.length])}
+    ${a ? `<label><input type="checkbox" id="fArc" ${a.archived ? 'checked' : ''} style="width:auto;min-height:auto"> Hesabı kapat (gizle, kayıtlar kalır)</label>` : ''}`,
+    async () => {
+      const name = fv('fN').trim(); need(name, 'Bir ad yaz'); const opening = num(fv('fO') || '0'); need(!isNaN(opening), 'Açılış bakiyesi geçerli değil');
+      const type = fv('fT'); const row = { name, type, currency: fv('fC'), opening, color: fv('fColor'), archived: !!$('fArc')?.checked, card_limit: type === 'kart' && fv('fLim') ? num(fv('fLim')) : null, statement_day: type === 'kart' && fv('fSd') ? +fv('fSd') : null, due_day: type === 'kart' && fv('fDd') ? +fv('fDd') : null };
+      if (a) await q(sb.from('accounts').update(row).eq('id', a.id)); else await q(sb.from('accounts').insert({ ...row, sort: S.accounts.length }));
+      await reload('accounts'); setTxForm(); toast('Hesap kaydedildi');
+    }, null);
+  bindColor(); $('fT').onchange = () => { $('fCard').hidden = fv('fT') !== 'kart'; };
+}
+$('rateEdit').onclick = () => {
+  const codes = ['USD', 'EUR', 'GBP', 'XAU']; const r = c => S.rates.find(x => x.code === c);
+  openForm('Döviz ve altın kurları', `<p class="msg" style="margin-top:0">1 birimin kaç ₺ ettiği. Toplamlar bu kurlarla ₺'ye çevrilir.</p>${codes.map(c => `<label for="fr${c}">${CUR[c]}${r(c) ? ` <span class="s" style="font-weight:400;color:var(--mut)">· ${esc(new Date(r(c).updated_at).toLocaleString('tr-TR'))}</span>` : ''}</label><input id="fr${c}" inputmode="decimal" value="${r(c) ? esc(String(+r(c).try_rate)) : ''}">`).join('')}
+    <div class="right" style="justify-content:flex-start"><button type="button" class="ghost" id="frNet">Dolar, euro, sterlini internetten al</button></div><p class="msg">Gram altın fiyatını kendin yazmalısın.</p>`,
+    async () => { const rows = codes.filter(c => fv('fr' + c).trim()).map(c => ({ code: c, try_rate: num(fv('fr' + c)), updated_at: new Date().toISOString() })); need(rows.every(x => x.try_rate > 0), 'Kurlar geçerli değil'); if (rows.length) await q(sb.from('rates').upsert(rows)); await reload('rates'); toast('Kurlar kaydedildi'); }, null);
+  $('frNet').onclick = async () => { try { for (const c of ['USD', 'EUR', 'GBP']) { const j = await (await fetch('https://api.frankfurter.app/latest?from=' + c + '&to=TRY')).json(); if (j?.rates?.TRY) $('fr' + c).value = String(j.rates.TRY).replace('.', ','); } toast('Kurlar alındı, kaydetmeyi unutma'); } catch (e) { toast('Kurlar alınamadı'); } };
+};
+
+/* ---------- reports ---------- */
+let rpP = 'ay', rpRef = new Date(), rpK = 'gider', pieSel = null;
+['rpCat', 'rpWho', 'rpAcc', 'rpQ', 'rpFrom', 'rpTo'].forEach(id => $(id).addEventListener('input', () => { pieSel = null; renderReports(); }));
+$('rpP').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; rpP = b.dataset.p; rpRef = new Date(); [...$('rpP').children].forEach(x => x.classList.toggle('on', x === b)); if (rpP === 'ozel' && !$('rpFrom').value) { const d = new Date(); $('rpTo').value = ymd(d); d.setDate(1); $('rpFrom').value = ymd(d); } renderReports(); };
+$('rpK').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; rpK = b.dataset.k; pieSel = null; [...$('rpK').children].forEach(x => x.classList.toggle('on', x === b)); renderReports(); };
+function shiftRp(n) { const d = new Date(rpRef); if (rpP === 'hafta') d.setDate(d.getDate() + 7 * n); else if (rpP === 'ay') d.setMonth(d.getMonth() + n, 1); else d.setFullYear(d.getFullYear() + n); rpRef = d; renderReports(); }
+$('rpPrev').onclick = () => shiftRp(-1); $('rpNext').onclick = () => shiftRp(1);
+function rpRange() {
+  const d = new Date(rpRef);
+  if (rpP === 'hafta') { const s = new Date(d); s.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const e = new Date(s); e.setDate(s.getDate() + 6); return [ymd(s), ymd(e), s.getDate() + ' ' + AY[s.getMonth()] + ' – ' + e.getDate() + ' ' + AY[e.getMonth()]]; }
+  if (rpP === 'ay') { const s = new Date(d.getFullYear(), d.getMonth(), 1), e = new Date(d.getFullYear(), d.getMonth() + 1, 0); return [ymd(s), ymd(e), AY[d.getMonth()] + ' ' + d.getFullYear()]; }
+  if (rpP === 'yil') return [d.getFullYear() + '-01-01', d.getFullYear() + '-12-31', String(d.getFullYear())];
+  return [$('rpFrom').value || '0000-01-01', $('rpTo').value || '9999-12-31', ''];
+}
+function pieSvg(parts) {
+  const tot = parts.reduce((s, p) => s + p.v, 0); if (!tot) return '<circle cx="100" cy="100" r="70" fill="none" stroke="var(--line)" stroke-width="36"/><text x="100" y="106" text-anchor="middle" fill="var(--mut)" font-size="14">Kayıt yok</text>';
+  let a0 = -Math.PI / 2, out = '';
+  const arc = (a, r) => [100 + r * Math.cos(a), 100 + r * Math.sin(a)];
+  for (const p of parts) {
+    const frac = p.v / tot, a1 = a0 + frac * Math.PI * 2, big = frac > .5 ? 1 : 0, R = p.k === pieSel ? 96 : 90, r = 52;
+    if (frac >= .9999) out += `<path data-sl="${esc(p.k)}" d="M100 ${100 - R}A${R} ${R} 0 1 1 99.99 ${100 - R}L99.99 ${100 - r}A${r} ${r} 0 1 0 100 ${100 - r}Z" fill="${esc(p.c)}"/>`;
+    else { const [x0, y0] = arc(a0, R), [x1, y1] = arc(a1, R), [x2, y2] = arc(a1, r), [x3, y3] = arc(a0, r); out += `<path data-sl="${esc(p.k)}" class="${pieSel && pieSel !== p.k ? 'dim' : ''}" d="M${x0.toFixed(2)} ${y0.toFixed(2)}A${R} ${R} 0 ${big} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}L${x2.toFixed(2)} ${y2.toFixed(2)}A${r} ${r} 0 ${big} 0 ${x3.toFixed(2)} ${y3.toFixed(2)}Z" fill="${esc(p.c)}"><title>${esc(p.k)}</title></path>`; }
+    a0 = a1;
+  }
+  const sel = parts.find(p => p.k === pieSel);
+  out += `<text x="100" y="96" text-anchor="middle" fill="var(--mut)" font-size="12">${esc(sel ? sel.k : (rpK === 'gider' ? 'Toplam gider' : 'Toplam gelir'))}</text><text x="100" y="116" text-anchor="middle" fill="var(--ink)" font-size="16" font-weight="700">${esc(tl0(sel ? sel.v : tot))}</text>`;
+  return out;
+}
 function renderReports() {
-  if ($('accRb').hidden) return;
-  $('ryear').textContent = rY;
-  const yl = S.tx.filter(t => (t.date || '').startsWith(rY + '-'));
-  const sum = (l, k) => l.filter(t => t.kind === k).reduce((a, t) => a + (+t.amount || 0), 0);
-  const yin = sum(yl, 'gelir'), yout = sum(yl, 'gider');
-  $('yIn').textContent = tl0(yin); $('yOut').textContent = tl0(yout); $('yNet').textContent = tl0(yin - yout); $('yNet').className = yin - yout < 0 ? 'minus' : 'plus';
-  const months = [];
-  for (let m = 11; m >= 0; m--) { const pre = rY + '-' + pad(m + 1); const l = yl.filter(t => t.date.startsWith(pre)); if (l.length) months.push({ m, l, i: sum(l, 'gelir'), o: sum(l, 'gider') }); }
-  $('yAvg').textContent = months.length ? `${months.length} ayda kayıt var · aylık ortalama gider ${tl(yout / months.length)}` : '';
-  const mx = Math.max(1, ...months.map(x => Math.max(x.i, x.o)));
-  const openM = new Set([...$('rpL').querySelectorAll('details[open]')].map(d => d.dataset.m));
-  $('rpL').innerHTML = months.length ? months.map(x => {
-    const by = {}; x.l.filter(t => t.kind === 'gider').forEach(t => by[t.cat] = (by[t.cat] || 0) + (+t.amount || 0));
-    const ks = Object.entries(by).sort((a, b) => b[1] - a[1]); const cm = ks[0]?.[1] || 1;
-    const inc = {}; x.l.filter(t => t.kind === 'gelir').forEach(t => inc[t.cat] = (inc[t.cat] || 0) + (+t.amount || 0));
-    return `<details class="mrow" data-m="${rY}-${x.m}" ${openM.has(rY + '-' + x.m) ? 'open' : ''}><summary><span class="mn">${AY[x.m]}</span><span class="mb" aria-hidden="true"><span class="i" style="width:${Math.max(1, x.i / mx * 100)}%"></span><span class="o" style="width:${Math.max(1, x.o / mx * 100)}%"></span></span><span class="mt"><span class="plus">+${esc(tl(x.i))}</span><br><span class="minus">−${esc(tl(x.o))}</span><br><b class="${x.i - x.o < 0 ? 'minus' : 'plus'}">${esc(tl(x.i - x.o))}</b></span></summary>
-      <div class="det">${ks.length ? '<h3 style="margin-top:0">Giderler</h3>' + ks.map(([k, v]) => `<div class="bar"><span>${esc(k)}</span><span class="f" style="width:${Math.max(2, v / cm * 100)}%"></span><span>${esc(tl(v))}</span></div>`).join('') : '<p class="empty">Bu ay gider yok.</p>'}
-      ${Object.keys(inc).length ? '<h3>Gelirler</h3>' + Object.entries(inc).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="bar"><span>${esc(k)}</span><span class="f" style="width:${Math.max(2, v / Math.max(1, x.i) * 100)}%;background:var(--ok)"></span><span>${esc(tl(v))}</span></div>`).join('') : ''}
-      <p class="msg">${x.l.length} kayıt · <button type="button" class="link" data-gom="${x.m}">Bu ayın hareketlerini aç</button></p></div></details>`;
-  }).join('') : '<p class="empty">Bu yıl için kayıt yok.</p>';
+  if (!isOpen('r')) return;
+  const [from, to, title] = rpRange(); $('rpT').textContent = title; $('rpNav').hidden = rpP === 'ozel'; $('rpRange').hidden = rpP !== 'ozel';
+  const keep = (id, html) => { const v = $(id).value; $(id).innerHTML = html; if ([...$(id).options].some(o => o.value === v)) $(id).value = v; };
+  keep('rpCat', '<option value="">Tüm kategoriler</option>' + [...new Set([...catNames('gider'), ...catNames('gelir'), ...S.tx.map(t => t.cat)])].filter(c => c && c !== 'Aktarım').map(c => `<option>${esc(c)}</option>`).join(''));
+  keep('rpWho', `<option value="">Herkes</option>` + Object.keys(S.members).map(id => `<option value="${esc(id)}">${esc(nameOf(id))}</option>`).join(''));
+  keep('rpAcc', '<option value="">Tüm hesaplar</option>' + S.accounts.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join(''));
+  const fc = $('rpCat').value, fw = $('rpWho').value, fa = $('rpAcc').value, fq = $('rpQ').value.trim().toLocaleLowerCase('tr');
+  const l = S.tx.filter(t => t.kind !== 'transfer' && t.date >= from && t.date <= to && (!fc || t.cat === fc) && (!fw || t.by === fw) && (!fa || t.account_id === fa) && (!fq || ((t.note || '') + ' ' + t.cat).toLocaleLowerCase('tr').includes(fq))).sort((a, b) => b.date.localeCompare(a.date));
+  const inn = l.filter(t => t.kind === 'gelir').reduce((s, t) => s + txTRY(t), 0), out = l.filter(t => t.kind === 'gider').reduce((s, t) => s + txTRY(t), 0);
+  $('rIn').textContent = tl0(inn); $('rOut').textContent = tl0(out); $('rNet').textContent = tl0(inn - out); $('rNet').className = inn - out < 0 ? 'minus' : 'plus';
+  const by = {}; l.filter(t => t.kind === rpK).forEach(t => by[t.cat] = (by[t.cat] || 0) + txTRY(t));
+  const parts = Object.entries(by).map(([k, v]) => ({ k, v, c: catColor(k, rpK) })).sort((a, b) => b.v - a.v); const tot = parts.reduce((s, p) => s + p.v, 0);
+  $('pie').innerHTML = pieSvg(parts);
+  $('pieLeg').innerHTML = parts.map(p => `<button type="button" class="leg ${p.k === pieSel ? 'on' : ''}" data-sl="${esc(p.k)}"><i style="background:${esc(p.c)}"></i><span>${esc(p.k)}</span><span>${esc(tl(p.v))}</span><span class="p">%${(p.v / tot * 100).toFixed(1).replace('.', ',')}</span></button>`).join('');
+  if (rpP === 'yil') {
+    const y = rpRef.getFullYear(); const ms = []; for (let m = 11; m >= 0; m--) { const pre = y + '-' + pad(m + 1); const ml = l.filter(t => t.date.startsWith(pre)); if (ml.length) ms.push({ m, i: ml.filter(t => t.kind === 'gelir').reduce((s, t) => s + txTRY(t), 0), o: ml.filter(t => t.kind === 'gider').reduce((s, t) => s + txTRY(t), 0) }); }
+    const mx = Math.max(1, ...ms.map(x => Math.max(x.i, x.o)));
+    $('rpMonths').innerHTML = ms.length ? '<h3>Aylar</h3>' + ms.map(x => `<button type="button" class="mrow" data-rm="${x.m}" style="display:grid;grid-template-columns:6.5em minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;background:none;color:var(--ink);padding:10px 2px;border-radius:0;text-align:start;font-weight:400"><span class="mn">${AY[x.m]}</span><span class="mb"><span class="i" style="width:${Math.max(1, x.i / mx * 100)}%"></span><span class="o" style="width:${Math.max(1, x.o / mx * 100)}%"></span></span><span class="mt"><span class="plus">+${esc(tl0(x.i))}</span><br><span class="minus">−${esc(tl0(x.o))}</span></span></button>`).join('') : '';
+  } else $('rpMonths').innerHTML = '';
+  const shown = pieSel ? l.filter(t => t.cat === pieSel && t.kind === rpK) : l;
+  $('rpL').innerHTML = shown.length ? shown.slice(0, 300).map(t => txLine(t)).join('') + (shown.length > 300 ? `<li class="empty">İlk 300 kayıt gösteriliyor (${shown.length}).</li>` : '') : '<li class="empty">Bu filtreye uyan kayıt yok.</li>';
 }
-$('rpL').onclick = e => { const b = e.target.closest('[data-gom]'); if (!b) return; bM = new Date(rY, +b.dataset.gom, 1); renderBudget(); setAcc('b'); $('accB').scrollIntoView({ behavior: 'smooth' }); };
+$('pie').onclick = e => { const p = e.target.closest('[data-sl]'); pieSel = p && pieSel !== p.dataset.sl ? p.dataset.sl : null; renderReports(); };
+$('pieLeg').onclick = e => { const p = e.target.closest('[data-sl]'); if (!p) return; pieSel = pieSel !== p.dataset.sl ? p.dataset.sl : null; renderReports(); };
+$('rpMonths').onclick = e => { const b = e.target.closest('[data-rm]'); if (!b) return; rpP = 'ay'; rpRef = new Date(rpRef.getFullYear(), +b.dataset.rm, 1); [...$('rpP').children].forEach(x => x.classList.toggle('on', x.dataset.p === 'ay')); renderReports(); };
+
+/* ---------- recurring + bills ---------- */
+function renderRecurring() {
+  const today = todayS(), pre = today.slice(0, 7);
+  const bl = S.bills.filter(b => !b.paid || (b.due_date || '').startsWith(pre)).filter(b => b.due_date.slice(0, 7) <= pre || !b.paid && b.due_date <= addMonths(today, 1)).sort((a, b) => a.paid - b.paid || a.due_date.localeCompare(b.due_date));
+  $('billL').innerHTML = bl.length ? bl.map(b => billLine(b)).join('') : '<li class="empty">Bu ay için fatura yok.</li>';
+  const rl = S.recurring.slice().sort((a, b) => b.active - a.active || a.day - b.day);
+  $('recL').innerHTML = rl.length ? rl.map(r => `<li><div class="t"><b>${esc(r.title)}</b>${r.is_bill ? '<span class="tag">fatura</span>' : ''}${r.active ? '' : '<span class="tag">durduruldu</span>'}<div class="s">Her ayın ${r.day}. günü · ${esc(r.cat)}${accById(r.account_id) ? ' · ' + esc(accById(r.account_id).name) : ''}${r.end_date ? ' · ' + esc(trDate(r.end_date)) + ' tarihine kadar' : ''}</div></div><span class="${r.kind === 'gelir' ? 'plus' : 'minus'}">${esc(tl(r.amount))}</span><button type="button" class="icon" data-rec="${esc(r.id)}" aria-label="Düzenle">✎</button></li>`).join('') : '<li class="empty">Henüz düzenli ödeme yok.</li>';
+}
+function billLine(b, cal) {
+  const today = todayS(); const late = !b.paid && b.due_date < today; const soon = !b.paid && !late && b.due_date <= addDays(today, 3);
+  return `<li class="${cal ? 'billcal' : ''}"><div class="t"><b>${esc(b.title)}</b>${late ? '<span class="tag" style="background:var(--bad);color:#fff">gecikti</span>' : soon ? '<span class="tag" style="background:#e8b04b;color:#10241a">yaklaşıyor</span>' : ''}${b.paid ? '<span class="tag">ödendi</span>' : ''}<div class="s">Fatura · son gün ${esc(trDate(b.due_date))}</div></div><span class="minus">${esc(tl(b.amount))}</span>${b.paid ? `<button type="button" class="ghost" data-bunpay="${esc(b.id)}">Geri al</button>` : `<button type="button" data-bpay="${esc(b.id)}">Ödendi</button>`}${cal ? '' : `<button type="button" class="icon" data-bedit="${esc(b.id)}" aria-label="Düzenle">✎</button>`}</li>`;
+}
+function addDays(s, n) { const d = parseD(s); d.setDate(d.getDate() + n); return ymd(d); }
+document.addEventListener('click', e => {
+  const p = e.target.closest('[data-bpay]'); if (p) payBill(S.bills.find(b => b.id === p.dataset.bpay));
+  const u = e.target.closest('[data-bunpay]'); if (u) unpayBill(S.bills.find(b => b.id === u.dataset.bunpay));
+  const ed = e.target.closest('[data-bedit]'); if (ed) billForm(S.bills.find(b => b.id === ed.dataset.bedit));
+  const r = e.target.closest('[data-rec]'); if (r) recForm(S.recurring.find(x => x.id === r.dataset.rec));
+});
+function payBill(b) {
+  if (!b) return;
+  openForm('Fatura ödendi', `<p style="margin-top:0"><b>${esc(b.title)}</b> · son gün ${esc(trDate(b.due_date))}</p><div class="row"><div><label for="fA">Ödenen tutar (₺)</label><input id="fA" inputmode="decimal" value="${esc(String(+b.amount))}"></div><div><label for="fD">Tarih</label><input id="fD" type="date" value="${todayS()}"></div></div><label for="fAc">Hangi hesaptan</label><select id="fAc">${accOpts(b.account_id, true)}</select>`,
+    async () => { const amount = num(fv('fA')); need(amount >= 0, 'Tutar geçerli değil'); const [t] = await q(sb.from('tx').insert({ kind: 'gider', amount, cat: b.cat, date: fv('fD') || todayS(), note: b.title, account_id: fv('fAc') || null }).select()); await q(sb.from('bills').update({ paid: true, paid_at: new Date().toISOString(), tx_id: t.id, amount }).eq('id', b.id)); await reload('bills'); await reload('tx'); toast('Ödendi olarak işaretlendi'); }, null, 'Ödendi');
+}
+async function unpayBill(b) { if (!b) return; try { if (b.tx_id) await q(sb.from('tx').delete().eq('id', b.tx_id)); await q(sb.from('bills').update({ paid: false, paid_at: null, tx_id: null }).eq('id', b.id)); await reload('bills'); await reload('tx'); } catch (e) { fail(e); } }
+function recForm(r) {
+  openForm(r ? 'Düzenli ödemeyi düzenle' : 'Yeni düzenli ödeme / fatura', `<label for="fN">Ad</label><input id="fN" maxlength="80" required value="${esc(r?.title || '')}" placeholder="ör. Kira, Elektrik, Netflix, Maaş">
+    <div class="seg" id="fK" style="margin-top:10px"><button type="button" data-k="gider" class="${(r?.kind || 'gider') === 'gider' ? 'on' : ''}">Gider</button><button type="button" data-k="gelir" class="${r?.kind === 'gelir' ? 'on' : ''}">Gelir</button></div>
+    <label id="fBillL"><input type="checkbox" id="fBill" ${r?.is_bill ? 'checked' : ''} style="width:auto;min-height:auto"> Bu bir fatura (otomatik eklenmesin; son ödeme gününe 3 gün kala ödenmediyse takvimde gösterilsin)</label>
+    <div class="row"><div><label for="fA">Tutar (₺)</label><input id="fA" inputmode="decimal" value="${r ? esc(String(+r.amount)) : ''}" placeholder="Faturada tahmini tutar"></div><div><label for="fDay">Ayın kaçında</label><input id="fDay" type="number" min="1" max="31" value="${r?.day || new Date().getDate()}"></div></div>
+    <div class="row"><div><label for="fC">Kategori</label><select id="fC"></select></div><div><label for="fAc">Hesap</label><select id="fAc">${accOpts(r?.account_id, true)}</select></div></div>
+    <div class="row"><div><label for="fS">Başlangıç</label><input id="fS" type="date" value="${r?.start_date || todayS()}"></div><div><label for="fE">Bitiş (isteğe bağlı)</label><input id="fE" type="date" value="${r?.end_date || ''}"></div></div>
+    <label for="fNo">Not</label><input id="fNo" maxlength="140" value="${esc(r?.note || '')}">
+    ${r ? `<label><input type="checkbox" id="fAct" ${r.active ? 'checked' : ''} style="width:auto;min-height:auto"> Aktif</label>` : ''}`,
+    async () => {
+      const title = fv('fN').trim(); need(title, 'Bir ad yaz'); const amount = num(fv('fA') || '0'); need(amount >= 0, 'Tutar geçerli değil'); const day = +fv('fDay'); need(day >= 1 && day <= 31, 'Gün 1 ile 31 arasında olmalı');
+      const kind = $('fK').querySelector('.on').dataset.k;
+      const row = { title, kind, is_bill: kind === 'gider' && $('fBill').checked, amount, day, cat: fv('fC'), account_id: fv('fAc') || null, start_date: fv('fS') || todayS(), end_date: fv('fE') || null, note: fv('fNo').trim(), active: r ? $('fAct').checked : true };
+      if (r) await q(sb.from('recurring').update(row).eq('id', r.id)); else await q(sb.from('recurring').insert(row));
+      await tick(); await Promise.all(['recurring', 'bills', 'tx'].map(reload)); toast('Kaydedildi');
+    }, r ? async () => { await q(sb.from('recurring').delete().eq('id', r.id)); await Promise.all(['recurring', 'bills'].map(reload)); toast('Silindi (eklenmiş kayıtlar duruyor)'); } : null);
+  const setK = () => { const k = $('fK').querySelector('.on').dataset.k; $('fC').innerHTML = catNames(k).map(c => `<option ${c === (r?.cat || (k === 'gider' ? 'Faturalar' : 'Maaş')) ? 'selected' : ''}>${esc(c)}</option>`).join(''); $('fBillL').hidden = k !== 'gider'; };
+  $('fK').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; [...$('fK').children].forEach(x => x.classList.toggle('on', x === b)); setK(); }; setK();
+}
+$('recAdd').onclick = () => recForm(null);
+function billForm(b) {
+  openForm(b ? 'Faturayı düzenle' : 'Tek seferlik fatura', `<label for="fN">Ad</label><input id="fN" maxlength="80" required value="${esc(b?.title || '')}" placeholder="ör. Doğalgaz Aralık">
+    <div class="row"><div><label for="fA">Tutar (₺)</label><input id="fA" inputmode="decimal" value="${b ? esc(String(+b.amount)) : ''}"></div><div><label for="fD">Son ödeme günü</label><input id="fD" type="date" required value="${b?.due_date || ''}"></div></div>
+    <div class="row"><div><label for="fC">Kategori</label><select id="fC">${catNames('gider').map(c => `<option ${c === (b?.cat || 'Faturalar') ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div><div><label for="fAc">Hesap</label><select id="fAc">${accOpts(b?.account_id, true)}</select></div></div>`,
+    async () => { const title = fv('fN').trim(); need(title, 'Bir ad yaz'); need(fv('fD'), 'Son ödeme gününü seç'); const amount = num(fv('fA') || '0'); need(amount >= 0, 'Tutar geçerli değil'); const row = { title, amount, due_date: fv('fD'), cat: fv('fC'), account_id: fv('fAc') || null }; if (b) { if (b.due_date !== row.due_date) row.notified = false; await q(sb.from('bills').update(row).eq('id', b.id)); } else await q(sb.from('bills').insert(row)); await tick(); await reload('bills'); toast('Fatura kaydedildi'); },
+    b ? async () => { await q(sb.from('bills').delete().eq('id', b.id)); await reload('bills'); } : null);
+}
+$('billAdd').onclick = () => billForm(null);
+const calBills = () => { const lim = addDays(todayS(), 3); return S.bills.filter(b => !b.paid && b.due_date <= lim); };
+
+/* ---------- debts ---------- */
+function renderDebts() {
+  const l = S.debts.slice().sort((a, b) => a.paid - b.paid || (a.due_date || '9').localeCompare(b.due_date || '9'));
+  const tot = d => S.debts.filter(x => !x.paid && x.direction === d).reduce((s, x) => s + toTRY(x.amount, x.currency), 0);
+  $('dB').textContent = tl0(tot('borc')); $('dA').textContent = tl0(tot('alacak'));
+  $('debtL').innerHTML = l.length ? l.map(d => `<li class="${d.paid ? 'done' : ''}"><input type="checkbox" class="chk" data-dpaid="${esc(d.id)}" ${d.paid ? 'checked' : ''} aria-label="Ödendi"><div class="t"><span>${esc(d.person)}</span><span class="tag">${d.direction === 'borc' ? 'borcumuz' : 'alacağımız'}</span><div class="s">${d.due_date ? 'Son gün ' + esc(trDate(d.due_date)) + ' · ' : ''}${esc(d.note || '')}${d.paid ? ' · ödendi' : ''}</div></div><span class="${d.direction === 'borc' ? 'minus' : 'plus'}">${esc(money(d.amount, d.currency))}</span><button type="button" class="icon" data-debt="${esc(d.id)}" aria-label="Düzenle">✎</button></li>`).join('') : '<li class="empty">Kayıtlı borç ya da alacak yok.</li>';
+}
+$('debtL').onchange = async e => { const c = e.target.closest('[data-dpaid]'); if (!c) return; try { await q(sb.from('debts').update({ paid: c.checked, paid_at: c.checked ? new Date().toISOString() : null }).eq('id', c.dataset.dpaid)); await reload('debts'); } catch (err) { fail(err); } };
+$('debtL').onclick = e => { const b = e.target.closest('[data-debt]'); if (b) debtForm(S.debts.find(d => d.id === b.dataset.debt)); };
+$('debtAdd').onclick = () => debtForm(null);
+function debtForm(d) {
+  openForm(d ? 'Borç / alacağı düzenle' : 'Yeni borç / alacak', `<div class="seg" id="fDir"><button type="button" data-k="borc" class="${(d?.direction || 'borc') === 'borc' ? 'on' : ''}">Borcumuz</button><button type="button" data-k="alacak" class="${d?.direction === 'alacak' ? 'on' : ''}">Alacağımız</button></div>
+    <label for="fN">Kişi / kurum</label><input id="fN" maxlength="80" required value="${esc(d?.person || '')}">
+    <div class="row"><div><label for="fA">Tutar</label><input id="fA" inputmode="decimal" value="${d ? esc(String(+d.amount)) : ''}"></div><div><label for="fC">Birim</label><select id="fC">${Object.entries(CUR).map(([k, v]) => `<option value="${k}" ${k === (d?.currency || 'TRY') ? 'selected' : ''}>${v}</option>`).join('')}</select></div><div><label for="fD">Son gün</label><input id="fD" type="date" value="${d?.due_date || ''}"></div></div>
+    <label for="fNo">Not</label><input id="fNo" maxlength="140" value="${esc(d?.note || '')}">`,
+    async () => { const person = fv('fN').trim(); need(person, 'Kişi ya da kurum yaz'); const amount = num(fv('fA')); need(amount > 0, 'Tutar geçerli değil'); const row = { person, direction: $('fDir').querySelector('.on').dataset.k, amount, currency: fv('fC'), due_date: fv('fD') || null, note: fv('fNo').trim() }; if (d) await q(sb.from('debts').update(row).eq('id', d.id)); else await q(sb.from('debts').insert(row)); await reload('debts'); },
+    d ? async () => { await q(sb.from('debts').delete().eq('id', d.id)); await reload('debts'); } : null);
+  $('fDir').onclick = e => { const b = e.target.closest('[data-k]'); if (b) [...$('fDir').children].forEach(x => x.classList.toggle('on', x === b)); };
+}
+
+/* ---------- goals ---------- */
+function renderGoals() {
+  const l = S.goals.slice().sort((a, b) => a.done - b.done || ts(a.created_at) - ts(b.created_at));
+  $('goalL').innerHTML = l.length ? l.map(g => { const p = Math.min(1, (+g.saved || 0) / (+g.target || 1)); return `<div class="acard" style="border-inline-start:5px solid ${esc(g.color)}"><span class="t"><b>${esc(g.name)}${p >= 1 ? ' ✓' : ''}</b><span class="bal">%${Math.round(p * 100)}</span></span><span class="s">${esc(tl0(g.saved))} / ${esc(tl0(g.target))}${g.due_date ? ' · hedef tarih ' + esc(trDate(g.due_date)) : ''}${p < 1 ? ' · kalan ' + esc(tl0(g.target - g.saved)) : ''}</span><span class="prog"><span style="width:${Math.max(1, p * 100)}%;background:${esc(g.color)}"></span></span><span class="right" style="margin-top:6px"><button type="button" class="ghost" data-gedit="${esc(g.id)}">Düzenle</button><button type="button" data-gadd="${esc(g.id)}">+ Para ekle</button></span></div>`; }).join('') : '<p class="empty">Henüz hedef yok. Örneğin “Tatil 30.000 ₺”.</p>';
+}
+$('goalL').onclick = e => { const a = e.target.closest('[data-gadd]'), ed = e.target.closest('[data-gedit]'); if (a) goalAdd(S.goals.find(g => g.id === a.dataset.gadd)); if (ed) goalForm(S.goals.find(g => g.id === ed.dataset.gedit)); };
+$('goalAdd').onclick = () => goalForm(null);
+function goalAdd(g) { openForm(g.name + ' için para ekle', `<label for="fA">Tutar (₺, çıkarmak için eksi yaz)</label><input id="fA" inputmode="decimal" autofocus>`, async () => { const v = num(fv('fA')); need(!isNaN(v) && v !== 0, 'Tutar geçerli değil'); const saved = Math.max(0, (+g.saved || 0) + v); await q(sb.from('goals').update({ saved, done: saved >= +g.target }).eq('id', g.id)); await reload('goals'); if (saved >= +g.target) toast('Tebrikler, hedefe ulaştınız!'); }, null, 'Ekle'); }
+function goalForm(g) {
+  openForm(g ? 'Hedefi düzenle' : 'Yeni birikim hedefi', `<label for="fN">Hedef</label><input id="fN" maxlength="60" required value="${esc(g?.name || '')}" placeholder="ör. Yaz tatili">
+    <div class="row"><div><label for="fT">Hedef tutar (₺)</label><input id="fT" inputmode="decimal" value="${g ? esc(String(+g.target)) : ''}"></div><div><label for="fS">Şu an biriken (₺)</label><input id="fS" inputmode="decimal" value="${g ? esc(String(+g.saved)) : '0'}"></div><div><label for="fD">Hedef tarih</label><input id="fD" type="date" value="${g?.due_date || ''}"></div></div>
+    <label>Renk</label>${colorPicker(g?.color || PALETTE[(S.goals.length + 1) % PALETTE.length])}`,
+    async () => { const name = fv('fN').trim(); need(name, 'Bir ad yaz'); const target = num(fv('fT')); need(target > 0, 'Hedef tutar geçerli değil'); const saved = num(fv('fS') || '0'); need(saved >= 0, 'Biriken tutar geçerli değil'); const row = { name, target, saved, due_date: fv('fD') || null, color: fv('fColor'), done: saved >= target }; if (g) await q(sb.from('goals').update(row).eq('id', g.id)); else await q(sb.from('goals').insert(row)); await reload('goals'); },
+    g ? async () => { await q(sb.from('goals').delete().eq('id', g.id)); await reload('goals'); } : null);
+  bindColor();
+}
+
+function renderFinance() { renderBudget(); if (isOpen('h')) renderAccounts(); renderReports(); if (isOpen('d')) renderRecurring(); if (isOpen('o')) renderDebts(); if (isOpen('g')) renderGoals(); }
+setAcc(ls.get('acc', 'b') || 'b');
 
 /* ---------- notes (rich) ---------- */
 const PURIFY = { ALLOWED_TAGS: ['h1', 'h2', 'h3', 'p', 'div', 'br', 'b', 'strong', 'i', 'em', 'u', 's', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'td', 'th', 'img', 'span', 'a'], ALLOWED_ATTR: ['class', 'data-c', 'src', 'alt', 'href'], ALLOWED_URI_REGEXP: /^(?:https?:|data:image\/(?:png|jpeg|webp);)/i };
@@ -418,11 +703,16 @@ $('pushTest').onclick = async () => { await ins('tasks', { text: 'Deneme bildiri
 
 /* ---------- release notes ---------- */
 const NOTES = [
-  ['0.1.4', 'Aylık raporlar ve doğru logo', [
-    'Uygulamanın yeni adı ve logosu: Buddhahome.',
-    'Bütçe sayfasının altında Aylık raporlar bölümü: yıllık toplamlar, her ayın geliri, gideri ve kalanı.',
-    'Bir aya dokununca o ayın kategorilere göre giderleri açılır.',
-    'Bütçe ve Aylık raporlar kutuları sırayla açılır: biri açılınca diğeri kapanır.'
+  ['0.1.4', 'Yeni bütçe ve doğru logo', [
+    'Uygulamanın adı ve logosu: Buddhahome.',
+    'Bütçe bölümleri alt alta: Bütçe, Hesaplar ve kartlar, Raporlar, Düzenli ödemeler, Borç ve alacak, Birikim hedefleri. Biri açılınca diğeri kapanır.',
+    'Hesaplar: nakit, banka, kredi kartı, döviz ve altın hesabı. Hesaplar arası transfer.',
+    'Kredi kartı takibi: dönem harcaması, limit doluluğu, son ödeme günü ve taksitli alışverişler (taksitler aylara otomatik dağılır).',
+    'Raporlar: pasta grafik, hafta / ay / yıl / özel tarih aralığı, kategori, kişi ve hesap filtresi, arama.',
+    'Kendi kategorilerini ekle, renk ver, aylık limit koy; limit dolunca çubuk kırmızıya döner.',
+    'Düzenli ödemeler (kira, maaş, abonelik) her ay kendiliğinden eklenir.',
+    'Faturalar: son güne 3 gün kala ödenmediyse takvimde turuncu nokta ile görünür ve bildirim gelir; takvimden "Ödendi" diyebilirsin.',
+    'Borç ve alacak takibi, birikim hedefleri, döviz ve altın kurları.'
   ]],
   ['0.1.3', 'Buddhahome: yeni logo ve renkler', [
     'Uygulamanın yeni adı ve logosu: Buddhahome.',
@@ -479,7 +769,7 @@ $('setDlg').addEventListener('cancel', () => applyPrefs(S.members[S.me]?.prefs))
 $('setS').onclick = async () => { const name = $('nick').value.trim().slice(0, 30); const prefs = { ...pfDraft }; $('setDlg').close(); ls.set('prefs', prefs); applyPrefs(prefs); const { error } = await sb.from('members').update({ name, prefs }).eq('id', S.me); if (error) fail(error); else { reload('members'); toast('Ayarlar kaydedildi'); } };
 
 /* ---------- start ---------- */
-function renderAll() { if (!S.me) return; renderCal(); renderTasks(); renderShop(); renderBudget(); renderReports(); renderNotes(); $('who').textContent = 'Merhaba ' + nameOf(S.me); }
+function renderAll() { if (!S.me) return; renderCal(); renderTasks(); renderShop(); renderFinance(); renderNotes(); $('who').textContent = 'Merhaba ' + nameOf(S.me); }
 let channel = null;
 async function start(session) {
   S.me = session.user.id;

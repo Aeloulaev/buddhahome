@@ -63,6 +63,7 @@ nav .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--main)
 .dots{display:flex;gap:3px;margin-top:3px;height:6px}
 .dots i{width:6px;height:6px;border-radius:50%;background:var(--main)}
 .dots i.p{background:var(--sun)}
+.dots i.b{background:#e8b04b}
 .sel .dots i{background:#fff}
 .calhead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .calhead b{flex:1;font-size:1.25rem}
@@ -149,12 +150,39 @@ header h1{min-width:max-content}
 .newsbtn .dot{position:absolute;top:6px;right:7px;width:9px;height:9px;border-radius:50%;background:var(--sun);box-shadow:0 0 0 2px #1f4434}
 @media(max-width:600px){header h1{font-size:1.75rem}#who{display:none}}
 #appWrap[hidden],#login[hidden]{display:none}
+[hidden]{display:none!important}
 .acchead{display:flex;align-items:center;width:100%;background:none;color:var(--ink);padding:0;min-height:48px;text-align:start}
 .acchead h2{margin:0;flex:1}
 .acchead .chev{font-size:1.6rem;line-height:1;transition:transform .2s;color:var(--mut)}
 .acchead[aria-expanded=true] .chev{transform:rotate(180deg)}
 .accbody{margin-top:12px}
 .acc{padding-block:12px}
+.pie{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:16px;align-items:center;margin:8px 0}
+@media(max-width:600px){.pie{grid-template-columns:minmax(0,1fr)}.pie svg{max-width:240px;margin:auto}}
+.pie svg{width:100%;height:auto;display:block}
+.pie path{cursor:pointer;transition:opacity .15s}
+.pie path.dim{opacity:.35}
+.leg{display:grid;grid-template-columns:14px minmax(0,1fr) auto auto;gap:6px 10px;align-items:center;font-size:.9375rem;padding:4px 6px;border-radius:10px;cursor:pointer;background:none;color:var(--ink);width:100%;min-height:36px;font-weight:400;font-family:var(--bf);text-align:start}
+.leg.on{background:var(--main2)}
+.leg i{width:12px;height:12px;border-radius:3px;display:block}
+.leg .p{color:var(--mut);font-size:.8125rem}
+.prog{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:4px}
+.prog span{display:block;height:100%;border-radius:5px;background:var(--ok)}
+.prog.warn span{background:#e8b04b}.prog.over span{background:var(--bad)}
+.lim{padding:8px 2px;border-bottom:1px solid var(--line)}
+.lim .h{display:flex;gap:8px;justify-content:space-between;font-size:.9375rem}
+.lim .h b{font-weight:500}
+.acard{border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px;display:grid;gap:4px;width:100%;background:var(--main2);color:var(--ink);text-align:start;font-weight:400;font-family:var(--bf)}
+.acard .t{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.acard .t b{font-family:var(--hf);font-size:1.0625rem}
+.acard .bal{font-size:1.25rem;font-weight:700;white-space:nowrap}
+.acard .s{font-size:.8125rem;color:var(--mut)}
+.tag{display:inline-block;font-size:.75rem;padding:1px 8px;border-radius:99px;background:var(--line);color:var(--ink);margin-inline-start:6px;vertical-align:middle}
+.fgrid{display:grid;gap:2px}
+.clrs{display:flex;gap:6px;flex-wrap:wrap}
+.clrs button{width:32px;height:32px;min-height:32px;border-radius:50%;padding:0;border:3px solid transparent}
+.clrs button.on{border-color:#fff}
+.billcal{border-inline-start:4px solid #e8b04b;padding-inline-start:8px}
 .sum b{white-space:nowrap;font-size:clamp(.95rem,4.6vw,1.375rem)}
 .sum div{padding:10px}
 .mrow{border-top:1px solid var(--line)}
@@ -231,33 +259,84 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
 </section>
 
 <div id="v-butce" hidden>
-<section class="panel acc" id="accB">
-  <button type="button" class="acchead" id="accBh" aria-expanded="true" aria-controls="accBb"><h2>Bütçe</h2><span class="chev" aria-hidden="true">⌄</span></button>
-  <div class="accbody" id="accBb">
-  <div class="calhead"><button class="icon" id="bpm" aria-label="Önceki ay">‹</button><b id="bmon"></b><button class="icon" id="bnm" aria-label="Sonraki ay">›</button></div>
-  <div class="sum"><div><small>Gelir</small><b class="plus" id="sIn"></b></div><div><small>Gider</small><b class="minus" id="sOut"></b></div><div><small>Kalan</small><b id="sNet"></b></div></div>
-  <form id="txF">
-    <div class="seg" id="txK"><button type="button" data-k="gider" class="on">Gider</button><button type="button" data-k="gelir">Gelir</button></div>
-    <div class="row" style="margin-top:8px">
-      <input id="txA" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Tutar (₺)" required>
-      <select id="txC" aria-label="Kategori"></select>
-      <input id="txD" type="date" required aria-label="Tarih">
-    </div>
-    <div class="row" style="margin-top:8px"><input id="txN" placeholder="Açıklama (isteğe bağlı)" maxlength="140"><button>Kaydet</button></div>
-  </form>
-  <h3>Giderler kategoriye göre</h3>
-  <div id="bars"></div>
-  <h3>Bu ayın hareketleri</h3>
-  <ul class="list" id="txL"></ul>
+<section class="panel acc" data-acc="b">
+  <button type="button" class="acchead" aria-expanded="true"><h2>Bütçe</h2><span class="chev" aria-hidden="true">⌄</span></button>
+  <div class="accbody">
+    <div class="calhead"><button class="icon" id="bpm" aria-label="Önceki ay">‹</button><b id="bmon"></b><button class="icon" id="bnm" aria-label="Sonraki ay">›</button></div>
+    <div class="sum"><div><small>Gelir</small><b class="plus" id="sIn"></b></div><div><small>Gider</small><b class="minus" id="sOut"></b></div><div><small>Kalan</small><b id="sNet"></b></div></div>
+    <form id="txF">
+      <div class="seg" id="txK"><button type="button" data-k="gider" class="on">Gider</button><button type="button" data-k="gelir">Gelir</button><button type="button" data-k="transfer">Aktarım</button></div>
+      <div class="row" style="margin-top:8px">
+        <input id="txA" type="text" inputmode="decimal" placeholder="Tutar" required aria-label="Tutar">
+        <select id="txC" aria-label="Kategori"></select>
+        <input id="txD" type="date" required aria-label="Tarih">
+      </div>
+      <div class="row" style="margin-top:8px">
+        <div><label for="txAcc" id="txAccL">Hesap</label><select id="txAcc"></select></div>
+        <div id="txToBox" hidden><label for="txTo">Hangi hesaba</label><select id="txTo"></select></div>
+        <div id="txToAmtBox" hidden><label for="txToAmt">Karşı tutar</label><input id="txToAmt" type="text" inputmode="decimal" placeholder="ör. 1 USD = ?"></div>
+        <div id="txInstBox" hidden><label for="txInst">Taksit</label><select id="txInst"><option value="1">Tek çekim</option></select></div>
+      </div>
+      <div class="row" style="margin-top:8px"><input id="txN" placeholder="Açıklama (isteğe bağlı)" maxlength="140"><button>Kaydet</button></div>
+    </form>
+    <div class="calhead" style="margin-top:14px"><h3 style="margin:0;flex:1">Kategoriler ve limitler</h3><button type="button" class="ghost" id="catEdit">Düzenle</button></div>
+    <div id="bars"></div>
+    <h3>Bu ayın hareketleri</h3>
+    <ul class="list" id="txL"></ul>
   </div>
 </section>
-<section class="panel acc" id="accR">
-  <button type="button" class="acchead" id="accRh" aria-expanded="false" aria-controls="accRb"><h2>Aylık raporlar</h2><span class="chev" aria-hidden="true">⌄</span></button>
-  <div class="accbody" id="accRb" hidden>
-    <div class="calhead"><button class="icon" id="rpy" aria-label="Önceki yıl">‹</button><b id="ryear"></b><button class="icon" id="rny" aria-label="Sonraki yıl">›</button></div>
-    <div class="sum"><div><small>Yıllık gelir</small><b class="plus" id="yIn"></b></div><div><small>Yıllık gider</small><b class="minus" id="yOut"></b></div><div><small>Yıllık kalan</small><b id="yNet"></b></div></div>
-    <p class="msg" id="yAvg" style="margin:0 0 10px"></p>
-    <div id="rpL"></div>
+<section class="panel acc" data-acc="h">
+  <button type="button" class="acchead" aria-expanded="false"><h2>Hesaplar ve kartlar</h2><span class="chev" aria-hidden="true">⌄</span></button>
+  <div class="accbody" hidden>
+    <div class="sum" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><small>Toplam varlık (₺)</small><b id="aNet"></b></div><div><small>Kart borçları</small><b class="minus" id="aCard"></b></div></div>
+    <div id="accL"></div>
+    <div class="right"><button type="button" class="ghost" id="rateEdit">Döviz ve altın kurları</button><button type="button" id="accAdd">+ Hesap ekle</button></div>
+  </div>
+</section>
+<section class="panel acc" data-acc="r">
+  <button type="button" class="acchead" aria-expanded="false"><h2>Raporlar</h2><span class="chev" aria-hidden="true">⌄</span></button>
+  <div class="accbody" hidden>
+    <div class="seg" id="rpP"><button type="button" data-p="hafta">Hafta</button><button type="button" data-p="ay" class="on">Ay</button><button type="button" data-p="yil">Yıl</button><button type="button" data-p="ozel">Aralık</button></div>
+    <div class="calhead" style="margin-top:8px" id="rpNav"><button class="icon" id="rpPrev" aria-label="Önceki dönem">‹</button><b id="rpT"></b><button class="icon" id="rpNext" aria-label="Sonraki dönem">›</button></div>
+    <div class="row" id="rpRange" hidden><div><label for="rpFrom">Başlangıç</label><input id="rpFrom" type="date"></div><div><label for="rpTo">Bitiş</label><input id="rpTo" type="date"></div></div>
+    <div class="row" style="margin-top:8px">
+      <select id="rpCat" aria-label="Kategori filtresi"></select>
+      <select id="rpWho" aria-label="Kişi filtresi"></select>
+      <select id="rpAcc" aria-label="Hesap filtresi"></select>
+    </div>
+    <input id="rpQ" type="search" placeholder="Açıklamada ara" aria-label="Açıklamada ara" style="margin-top:8px">
+    <div class="sum" style="margin-top:12px"><div><small>Gelir</small><b class="plus" id="rIn"></b></div><div><small>Gider</small><b class="minus" id="rOut"></b></div><div><small>Kalan</small><b id="rNet"></b></div></div>
+    <div class="seg" id="rpK" style="margin-bottom:8px"><button type="button" data-k="gider" class="on">Giderler</button><button type="button" data-k="gelir">Gelirler</button></div>
+    <div class="pie"><svg id="pie" viewBox="0 0 200 200" role="img" aria-label="Kategorilere göre dağılım"></svg><div id="pieLeg"></div></div>
+    <div id="rpMonths"></div>
+    <h3>Hareketler</h3>
+    <ul class="list" id="rpL"></ul>
+  </div>
+</section>
+<section class="panel acc" data-acc="d">
+  <button type="button" class="acchead" aria-expanded="false"><h2>Düzenli ödemeler ve faturalar</h2><span class="chev" aria-hidden="true">⌄</span></button>
+  <div class="accbody" hidden>
+    <p class="msg" style="margin-top:0">Kira, maaş, abonelik gibi işlemler her ay kendiliğinden eklenir. Faturalar ise son ödeme gününe 3 gün kala ödenmediyse takvimde görünür ve ikinize bildirim gider.</p>
+    <h3>Bu ayın faturaları</h3>
+    <ul class="list" id="billL"></ul>
+    <h3>Düzenli olanlar</h3>
+    <ul class="list" id="recL"></ul>
+    <div class="right"><button type="button" class="ghost" id="billAdd">+ Tek seferlik fatura</button><button type="button" id="recAdd">+ Düzenli ödeme / fatura</button></div>
+  </div>
+</section>
+<section class="panel acc" data-acc="o">
+  <button type="button" class="acchead" aria-expanded="false"><h2>Borç ve alacak</h2><span class="chev" aria-hidden="true">⌄</span></button>
+  <div class="accbody" hidden>
+    <div class="sum" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><small>Borcumuz</small><b class="minus" id="dB"></b></div><div><small>Alacağımız</small><b class="plus" id="dA"></b></div></div>
+    <ul class="list" id="debtL"></ul>
+    <div class="right"><button type="button" id="debtAdd">+ Borç / alacak ekle</button></div>
+  </div>
+</section>
+<section class="panel acc" data-acc="g">
+  <button type="button" class="acchead" aria-expanded="false"><h2>Birikim hedefleri</h2><span class="chev" aria-hidden="true">⌄</span></button>
+  <div class="accbody" hidden>
+    <div id="goalL"></div>
+    <div class="right"><button type="button" id="goalAdd">+ Hedef ekle</button></div>
   </div>
 </section>
 </div>
@@ -334,6 +413,13 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
   <p class="msg" id="slWarn" hidden>Listeyi silersen içindeki bütün ürünler de silinir.</p>
 </form></dialog>
 
+<dialog id="fDlg"><form method="dialog" id="fF">
+  <h2 id="fH"></h2>
+  <div id="fBody"></div>
+  <p class="msg err" id="fErr"></p>
+  <div class="right"><button type="button" class="ghost" id="fDel" hidden>Sil</button><button type="button" class="ghost" id="fX">Vazgeç</button><button id="fOk">Kaydet</button></div>
+</form></dialog>
+
 <dialog id="wnDlg"><form method="dialog">
   <h2 id="wnH">Yenilikler</h2>
   <div id="wnB" class="rich"></div>
@@ -359,6 +445,6 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
 
 <script src="../supabase.js?v=2.119.1"></script>
 <script src="purify.min.js?v=3.5.0"></script>
-<script src="app.js?v=0.1.4-test2"></script>
+<script src="app.js?v=0.1.4-test3"></script>
 </body>
 </html>

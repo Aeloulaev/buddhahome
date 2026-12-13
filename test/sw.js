@@ -1,4 +1,4 @@
-const CACHE = 'evimiz-test-0.1.4b';
+const CACHE = 'evimiz-test-0.1.4c';
 const FILES = ['./', './index.html', './app.js', './manifest.webmanifest', './purify.min.js', './logo.png'];
 
 self.addEventListener('install', e => {
