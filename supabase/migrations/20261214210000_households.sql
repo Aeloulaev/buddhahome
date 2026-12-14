@@ -97,7 +97,7 @@ begin
   foreach t in array array['events','shop_lists','tx','notes','accounts','recurring','bills','debts','goals'] loop
     execute format($f$create policy "household rows" on public.%I for all to authenticated
       using ((select private.in_household(household_id)) and (not is_private or by = (select auth.uid())))
-      with check ((select private.in_household(household_id)) and (not is_private or by = (select auth.uid()))))$f$, t);
+      with check ((select private.in_household(household_id)) and (not is_private or by = (select auth.uid())))$f$, t);
   end loop;
   execute $f$create policy "household rows" on public.categories for all to authenticated
     using ((select private.in_household(household_id))) with check ((select private.in_household(household_id)))$f$;
