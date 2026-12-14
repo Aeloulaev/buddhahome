@@ -96,6 +96,13 @@ label{display:block;font-size:0.875rem;font-weight:800;margin:10px 0 4px}
 #login .panel{padding:22px}
 .msg{font-size:0.875rem;color:var(--mut);margin:10px 0 0}
 .err{color:var(--bad);font-weight:700}
+.smenu{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.smenu button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--main2);color:var(--ink);border-radius:16px;padding:12px 14px;min-height:60px}
+.smenu button span:nth-child(2){flex:1;display:flex;flex-direction:column}
+.smenu small{color:var(--mut);font-weight:500;font-size:0.8125rem}
+.smenu .si{font-size:1.25rem}.smenu .chev{font-size:1.5rem;color:var(--mut)}
+.back{margin-bottom:4px}
+.msg.ok{color:var(--ok)}
 .link{background:none;color:var(--main);padding:0;min-height:auto;font-weight:800;text-decoration:underline}
 .lists{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
 .lists button{flex:none;background:var(--main2);color:var(--ink);border-radius:99px;min-height:40px;padding:6px 14px;white-space:nowrap}
@@ -215,6 +222,7 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
       <div class="right"><button id="lgB">Giriş yap</button></div>
     </form>
     <p class="msg" id="lgMsg"></p>
+    <p class="msg"><button class="link" id="lgForgot" type="button">Şifremi unuttum</button></p>
     <p class="msg"><button class="link" id="lgSw" type="button">Hesabın yok mu? Kayıt ol</button></p>
   </div>
 </div>
@@ -438,28 +446,72 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
 
 <dialog id="setDlg"><form method="dialog">
   <h2>Ayarlar</h2>
-  <label for="nick">Adım</label><input id="nick" maxlength="30" placeholder="ör. Deniz">
-  <h3>Hane</h3>
-  <label for="hhName">Hanenin adı</label><input id="hhName" maxlength="80" placeholder="ör. Evimiz">
+  <div class="smenu">
+    <button type="button" data-sec="pf"><span class="si" aria-hidden="true">👤</span><span><b>Profil</b><small id="smPf">Ad, e-posta, şifre</small></span><span class="chev" aria-hidden="true">›</span></button>
+    <button type="button" data-sec="hh"><span class="si" aria-hidden="true">🏠</span><span><b>Hane</b><small id="smHh">Hane adı ve üyeler</small></span><span class="chev" aria-hidden="true">›</span></button>
+    <button type="button" data-sec="gv"><span class="si" aria-hidden="true">🎨</span><span><b>Görünüm</b><small>Yazı tipi ve yazı boyutu</small></span><span class="chev" aria-hidden="true">›</span></button>
+    <button type="button" data-sec="bn"><span class="si" aria-hidden="true">🔔</span><span><b>Bildirimler</b><small>Bu cihazda bildirimler</small></span><span class="chev" aria-hidden="true">›</span></button>
+  </div>
+  <p style="font-size:0.875rem;color:var(--mut)">Sürüm <b id="ver2"></b> · <button type="button" class="link" id="wnOpen">Yenilikler</button></p>
+  <div class="right"><button type="button" class="ghost" id="logout">Çıkış yap</button><button type="button" id="setX">Kapat</button></div>
+</form></dialog>
+
+<dialog id="pfDlg" class="sec"><form method="dialog">
+  <button type="button" class="link back" data-back>‹ Ayarlar</button>
+  <h2>Profil</h2>
+  <label for="nick">Adım</label>
+  <div class="row"><input id="nick" maxlength="30" placeholder="ör. Deniz"><button type="button" id="nickS" style="flex:0 0 auto">Kaydet</button></div>
+  <h3>E-posta</h3>
+  <p class="msg" style="margin-top:0">Şu anki adresin: <b id="pfMail"></b></p>
+  <label for="newMail">Yeni e-posta</label><input id="newMail" type="email" autocomplete="email" placeholder="yeni@ornek.com">
+  <div class="right" style="justify-content:flex-start"><button type="button" id="mailS">E-postayı değiştir</button></div>
+  <p class="msg" id="mailMsg"></p>
+  <h3>Şifre</h3>
+  <label for="curPw">Şu anki şifre</label><input id="curPw" type="password" autocomplete="current-password">
+  <div class="row"><div><label for="newPw">Yeni şifre</label><input id="newPw" type="password" minlength="8" autocomplete="new-password"></div><div><label for="newPw2">Yeni şifre (tekrar)</label><input id="newPw2" type="password" minlength="8" autocomplete="new-password"></div></div>
+  <div class="right" style="justify-content:flex-start"><button type="button" id="pwS">Şifreyi değiştir</button></div>
+  <p class="msg" id="pwMsg"></p>
+</form></dialog>
+
+<dialog id="hhDlg" class="sec"><form method="dialog">
+  <button type="button" class="link back" data-back>‹ Ayarlar</button>
+  <h2>Hane</h2>
+  <label for="hhName">Hanenin adı</label>
+  <div class="row"><input id="hhName" maxlength="80" placeholder="ör. Evimiz"><button type="button" id="hhNameS" style="flex:0 0 auto">Kaydet</button></div>
   <p class="msg" id="hhMem" style="margin:6px 0 0"></p>
   <div id="hhSelBox" hidden><label for="hhSel">Gösterilen hane</label><select id="hhSel"></select></div>
   <div class="right" style="justify-content:flex-start"><button type="button" class="ghost" id="hhNew">+ Yeni hane oluştur</button></div>
-  <h3>Görünüm</h3>
+</form></dialog>
+
+<dialog id="gvDlg" class="sec"><form method="dialog">
+  <button type="button" class="link back" data-back>‹ Ayarlar</button>
+  <h2>Görünüm</h2>
   <p class="msg" style="margin-top:0">Bu ayarlar sadece senin hesabında geçerli; hanedeki diğer kişiler kendi seçimini yapar.</p>
   <div class="row"><div><label for="pfBody">Yazı tipi</label><select id="pfBody"></select></div><div><label for="pfHead">Başlık yazı tipi</label><select id="pfHead"></select></div></div>
   <label for="pfSize">Yazı boyutu</label>
   <div class="seg" id="pfSize" role="radiogroup"><button type="button" data-s="14">Küçük</button><button type="button" data-s="16">Normal</button><button type="button" data-s="18">Büyük</button><button type="button" data-s="20">Çok büyük</button></div>
   <p id="pfPrev" style="background:var(--main2);border-radius:14px;padding:12px;margin:10px 0 0"><b style="font-family:var(--hf);font-size:1.2rem">Örnek başlık</b><br>Bugün markete uğrayıp süt ve ekmek alalım.</p>
-  <h3>Bildirimler</h3>
+  <div class="right"><button type="button" class="ghost" id="gvX">Vazgeç</button><button type="button" id="gvS">Kaydet</button></div>
+</form></dialog>
+
+<dialog id="bnDlg" class="sec"><form method="dialog">
+  <button type="button" class="link back" data-back>‹ Ayarlar</button>
+  <h2>Bildirimler</h2>
   <p class="msg" id="pushState"></p>
   <div class="right" style="justify-content:flex-start"><button type="button" id="pushOn">Bu cihazda bildirimleri aç</button><button type="button" class="ghost" id="pushTest">Deneme bildirimi</button></div>
   <div class="hint" id="iosHint" hidden>iPhone ve iPad'de bildirim için önce Safari'de Paylaş simgesine dokunup <b>Ana Ekrana Ekle</b> de, sonra uygulamayı ana ekrandaki simgeden açıp bu düğmeye bas.</div>
-  <p style="font-size:0.875rem;color:var(--mut)">Sürüm <b id="ver2"></b> · <button type="button" class="link" id="wnOpen">Yenilikler</button></p>
-  <div class="right"><button type="button" class="ghost" id="logout">Çıkış yap</button><button type="button" class="ghost" id="setX">Kapat</button><button type="button" id="setS">Kaydet</button></div>
+</form></dialog>
+
+<dialog id="rpDlg"><form method="dialog" id="rpF">
+  <h2>Yeni şifre belirle</h2>
+  <p class="msg" style="margin-top:0">E-postadaki bağlantıyla geldin. Yeni şifreni yaz.</p>
+  <div class="row"><div><label for="rpPw">Yeni şifre</label><input id="rpPw" type="password" minlength="8" required autocomplete="new-password"></div><div><label for="rpPw2">Yeni şifre (tekrar)</label><input id="rpPw2" type="password" minlength="8" required autocomplete="new-password"></div></div>
+  <p class="msg" id="rpMsg"></p>
+  <div class="right"><button id="rpS">Şifreyi kaydet</button></div>
 </form></dialog>
 
 <script src="../supabase.js?v=2.119.1"></script>
 <script src="purify.min.js?v=3.5.0"></script>
-<script src="app.js?v=0.1.5-test1"></script>
+<script src="app.js?v=0.1.6-test1"></script>
 </body>
 </html>
