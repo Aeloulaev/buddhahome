@@ -1,0 +1,46 @@
+# Canlı veritabanının günlük yedeği. Yedek şifrelenir ve 30 gün saklanır (Actions > bu iş > Artifacts).
+# Gerekli gizli değerler (Settings > Secrets and variables > Actions):
+#   LIVE_DB_URL        Supabase > Project Settings > Database > Connection string > "Session pooler" (şifreli hali)
+#   BACKUP_PASSPHRASE  Yedeği açmak için uzun bir parola (bir yere not et; kaybolursa yedek açılamaz)
+# Geri açmak: gpg -d yedek.sql.gz.gpg | gunzip > yedek.sql
+name: Günlük yedek
+on:
+  schedule:
+    - cron: '30 2 * * *'   # her gün 05:30 (Türkiye)
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Gizli değerler var mı
+        env:
+          LIVE_DB_URL: ${{ secrets.LIVE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$LIVE_DB_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::LIVE_DB_URL ve BACKUP_PASSPHRASE gizli değerleri eklenmemiş"; exit 1; fi
+      - name: PostgreSQL 17 istemcisi
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17
+      - name: Yedek al ve şifrele
+        env:
+          LIVE_DB_URL: ${{ secrets.LIVE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          f="buddhahome-$(date -u +%Y%m%d-%H%M).sql.gz.gpg"
+          /usr/lib/postgresql/17/bin/pg_dump "$LIVE_DB_URL" --no-owner --no-privileges \
+            --schema=public --schema=private --schema=auth \
+            | gzip -9 | gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" --symmetric --cipher-algo AES256 -o "$f"
+          ls -l "$f"; echo "FILE=$f" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.FILE }}
+          path: ${{ env.FILE }}
+          retention-days: 30
