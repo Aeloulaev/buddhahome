@@ -1,8 +1,9 @@
 {
-const VERSION = '0.1.4-test4';
-const SB_URL = 'https://ufvgktwbnwuuckmyyrib.supabase.co';
-const SB_KEY = 'sb_publishable_nJA_HbTQNMyEl1eV2yjSQA__nWhROtm';
-const VAPID_PUB = 'BAn0XGtFtdaZQobit-vqqHgjJCuvEDPe5kKn52hcsr_-mB_72JKLzNLKiErghudolyrVmOQ6GqW_7_1IHo0D5nI';
+const VERSION = '0.1.5-test1';
+// TEST veritabanı (buddhahome-test). tools/promote.py canlıya kopyalarken bu üç değeri canlınınkilerle değiştirir.
+const SB_URL = 'https://zjryxujdneliabzkzvbv.supabase.co';
+const SB_KEY = 'sb_publishable_jifAcac2eaarfs5gpPJ5WA_wFKJvuZE';
+const VAPID_PUB = 'BLQMcmo_NUX7p5EtWewLSrMCUYolHdG2KmbxV83C7M7_yFWX4R_zEzh_slgaAsSViJI6i-MAbyfToc3e63gPmRc';
 
 const sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 
@@ -677,11 +678,14 @@ addEventListener('resize', () => { if ($('drDlg').open) sizeCanvas(); });
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 function b64u(s) { const p = '='.repeat((4 - s.length % 4) % 4); const b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); }
+// Abonelik başka bir anahtarla (ör. eski veritabanıyla) yapıldıysa geçersiz say.
+function subKeyOk(sub) { const k = sub && sub.options && sub.options.applicationServerKey; if (!k) return true; const a = new Uint8Array(k), b = b64u(VAPID_PUB); return a.length === b.length && a.every((x, i) => x === b[i]); }
 async function refreshPushState() {
   const st = $('pushState'); $('iosHint').hidden = !(isIOS && !standalone);
   if (!('PushManager' in window) || !('Notification' in window)) { st.textContent = isIOS && !standalone ? 'Bu cihazda bildirim için uygulamayı önce ana ekrana eklemelisin.' : 'Bu tarayıcı bildirim desteklemiyor.'; $('pushOn').hidden = true; $('pushTest').hidden = true; return; }
   if (Notification.permission === 'denied') { st.textContent = 'Bildirimler bu cihazda engellenmiş. Telefon/tarayıcı ayarlarından Buddhahome için bildirimlere izin ver.'; $('pushOn').hidden = true; $('pushTest').hidden = true; return; }
-  const sub = swReg ? await swReg.pushManager.getSubscription().catch(() => null) : null;
+  let sub = swReg ? await swReg.pushManager.getSubscription().catch(() => null) : null;
+  if (sub && !subKeyOk(sub)) sub = null;
   st.textContent = sub && Notification.permission === 'granted' ? 'Bu cihazda bildirimler açık ✓' : 'Bu cihazda bildirimler kapalı.';
   $('pushOn').hidden = !!(sub && Notification.permission === 'granted'); $('pushTest').hidden = !sub;
 }
@@ -690,6 +694,7 @@ async function enablePush() {
     if (!swReg) swReg = await navigator.serviceWorker.ready;
     const perm = await Notification.requestPermission(); if (perm !== 'granted') { refreshPushState(); return; }
     let sub = await swReg.pushManager.getSubscription();
+    if (sub && !subKeyOk(sub)) { await sub.unsubscribe().catch(() => {}); sub = null; }
     if (!sub) sub = await swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUB) });
     const j = sub.toJSON();
     const { error } = await sb.from('push_subs').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, user_id: S.me }, { onConflict: 'endpoint' });
