@@ -92,7 +92,7 @@ label{display:block;font-size:0.875rem;font-weight:800;margin:10px 0 4px}
 @media(min-width:900px){h2{font-size:1.875rem}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
-#login{max-width:440px;margin:-40px auto 0;padding:0 12px}
+#login,#noHH{max-width:440px;margin:-40px auto 0;padding:0 12px}
 #login .panel{padding:22px}
 .msg{font-size:0.875rem;color:var(--mut);margin:10px 0 0}
 .err{color:var(--bad);font-weight:700}
@@ -150,7 +150,7 @@ header h1{min-width:max-content}
 .newsbtn svg{width:22px;height:22px}
 .newsbtn .dot{position:absolute;top:6px;right:7px;width:9px;height:9px;border-radius:50%;background:var(--sun);box-shadow:0 0 0 2px #1f4434}
 @media(max-width:600px){header h1{font-size:1.75rem}#who{display:none}}
-#appWrap[hidden],#login[hidden]{display:none}
+#appWrap[hidden],#login[hidden],#noHH[hidden]{display:none}
 [hidden]{display:none!important}
 .acchead{display:flex;align-items:center;width:100%;background:none;color:var(--ink);padding:0;min-height:48px;text-align:start}
 .acchead h2{margin:0;flex:1}
@@ -215,6 +215,15 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
     </form>
     <p class="msg" id="lgMsg"></p>
     <p class="msg"><button class="link" id="lgSw" type="button">Hesabın yok mu? Kayıt ol</button></p>
+  </div>
+</div>
+
+<div id="noHH" hidden>
+  <div class="panel">
+    <h2>Hoş geldin</h2>
+    <p>Henüz bir haneye üye değilsin. Kendi haneni oluşturabilirsin; sonra ailenden kişileri davet edebileceksin.</p>
+    <label for="hhFirstName">Hanenin adı</label><input id="hhFirstName" maxlength="80" placeholder="ör. Evimiz">
+    <div class="right"><button type="button" id="hhFirst">Haneyi oluştur</button></div>
   </div>
 </div>
 
@@ -429,8 +438,13 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
 <dialog id="setDlg"><form method="dialog">
   <h2>Ayarlar</h2>
   <label for="nick">Adım</label><input id="nick" maxlength="30" placeholder="ör. Deniz">
+  <h3>Hane</h3>
+  <label for="hhName">Hanenin adı</label><input id="hhName" maxlength="80" placeholder="ör. Evimiz">
+  <p class="msg" id="hhMem" style="margin:6px 0 0"></p>
+  <div id="hhSelBox" hidden><label for="hhSel">Gösterilen hane</label><select id="hhSel"></select></div>
+  <div class="right" style="justify-content:flex-start"><button type="button" class="ghost" id="hhNew">+ Yeni hane oluştur</button></div>
   <h3>Görünüm</h3>
-  <p class="msg" style="margin-top:0">Bu ayarlar sadece senin hesabında geçerli; Özge kendi seçimini yapar.</p>
+  <p class="msg" style="margin-top:0">Bu ayarlar sadece senin hesabında geçerli; hanedeki diğer kişiler kendi seçimini yapar.</p>
   <div class="row"><div><label for="pfBody">Yazı tipi</label><select id="pfBody"></select></div><div><label for="pfHead">Başlık yazı tipi</label><select id="pfHead"></select></div></div>
   <label for="pfSize">Yazı boyutu</label>
   <div class="seg" id="pfSize" role="radiogroup"><button type="button" data-s="14">Küçük</button><button type="button" data-s="16">Normal</button><button type="button" data-s="18">Büyük</button><button type="button" data-s="20">Çok büyük</button></div>
@@ -445,6 +459,6 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
 
 <script src="supabase.js?v=2.119.1"></script>
 <script src="purify.min.js?v=3.5.0"></script>
-<script src="app.js?v=0.1.4"></script>
+<script src="app.js?v=0.1.5"></script>
 </body>
 </html>
