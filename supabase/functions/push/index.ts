@@ -9,7 +9,7 @@ Deno.serve(async (req: Request) => {
     return new Response("forbidden", { status: 403 });
   }
   const { vapid, subs, title, body, tag } = await req.json();
-  webpush.setVapidDetails("https://aeloulaev.github.io/evim/", vapid.pub, vapid.priv);
+  webpush.setVapidDetails("https://aeloulaev.github.io/buddhahome/", vapid.pub, vapid.priv);
   const payload = JSON.stringify({ title, body, tag });
   const results = await Promise.allSettled(
     (subs || []).map((s: any) => webpush.sendNotification(s, payload, { TTL: 86400, urgency: "high" })),
