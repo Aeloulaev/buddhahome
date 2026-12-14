@@ -56,14 +56,12 @@ revoke execute on function private.in_household(uuid), private.is_household_owne
 grant execute on function private.in_household(uuid), private.is_household_owner(uuid), private.household_users(uuid),
   private.shares_household(uuid), private.default_household() to authenticated;
 
--- mevcut veriler: bugünkü tüm üyeler tek bir hanede (sahip olarak)
+-- mevcut veriler (ve önceki migration'ların başlangıç satırları) tek bir haneye; bugünkü tüm üyeler o hanenin sahibi
 do $$
 declare h uuid;
 begin
-  if exists (select 1 from public.members) then
-    insert into public.households(name, created_by) values ('Evimiz', (select id from public.members order by created_at limit 1)) returning id into h;
-    insert into public.household_members(household_id, user_id, role) select h, id, 'owner' from public.members;
-  end if;
+  insert into public.households(name, created_by) values ('Evimiz', (select id from public.members order by created_at limit 1)) returning id into h;
+  insert into public.household_members(household_id, user_id, role) select h, id, 'owner' from public.members;
 end $$;
 
 -- her veri tablosuna household_id
