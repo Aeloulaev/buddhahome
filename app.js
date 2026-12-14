@@ -1,5 +1,5 @@
 {
-const VERSION = '0.1.5';
+const VERSION = '0.1.6';
 const SB_URL = 'https://ufvgktwbnwuuckmyyrib.supabase.co';
 const SB_KEY = 'sb_publishable_nJA_HbTQNMyEl1eV2yjSQA__nWhROtm';
 const VAPID_PUB = 'BAn0XGtFtdaZQobit-vqqHgjJCuvEDPe5kKn52hcsr_-mB_72JKLzNLKiErghudolyrVmOQ6GqW_7_1IHo0D5nI';
@@ -34,6 +34,38 @@ if ('serviceWorker' in navigator) {
   let reloaded = false; const hadCtrl = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtrl && !reloaded) { reloaded = true; location.reload(); } });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && swReg) swReg.update().catch(() => {}); });
+}
+
+/* ---------- pencereler: dışarı tıklayınca kapanır, değişiklik varsa sorar ---------- */
+// class="confirm" olan pencereler (onay soruları, yeni şifre) dışarı tıklayınca kapanmaz.
+function dlgSnap(d) {
+  const vals = [...d.querySelectorAll('input,select,textarea')].filter(e => e.type !== 'file').map(e => e.type === 'checkbox' || e.type === 'radio' ? e.checked : e.value);
+  return JSON.stringify(vals.concat([...d.querySelectorAll('[contenteditable="true"]')].map(e => e.innerHTML), [...d.querySelectorAll('.seg .on')].map(e => e.textContent)));
+}
+function resnap(d) { requestAnimationFrame(() => { d._snap = dlgSnap(d); d.dataset.dirty = ''; }); }
+{ const show0 = HTMLDialogElement.prototype.showModal; HTMLDialogElement.prototype.showModal = function () { show0.call(this); resnap(this); }; }
+const dlgDirty = d => !d.dataset.autosave && (d.dataset.dirty === '1' || (d._snap != null && dlgSnap(d) !== d._snap));
+function confirmBox(text, yes = 'Tamam', title = 'Emin misin?') {
+  return new Promise(res => {
+    const d = $('cfDlg'); $('cfH').textContent = title; $('cfT').textContent = text; $('cfYes').textContent = yes;
+    const done = v => { d.close(); $('cfYes').onclick = $('cfNo').onclick = null; res(v); };
+    $('cfYes').onclick = () => done(true); $('cfNo').onclick = () => done(false); d.oncancel = e => { e.preventDefault(); done(false); };
+    d.showModal();
+  });
+}
+function dlgClose(d) { const x = d.querySelector('[data-close]'); if (x) x.click(); else d.close(); }
+async function dlgTryClose(d) {
+  if (d.classList.contains('confirm') || !d.open) return;
+  if (dlgDirty(d) && !(await confirmBox('Yaptığın değişiklikler kaydedilmedi. Kapatırsan kaybolacak.', 'Kaydetmeden kapat', 'Kapatılsın mı?'))) return;
+  dlgClose(d);
+}
+{
+  let downOut = null;
+  const outside = (d, e) => { const r = d.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+  document.addEventListener('pointerdown', e => { downOut = e.target instanceof HTMLDialogElement && outside(e.target, e) ? e.target : null; });
+  document.addEventListener('click', e => { const d = e.target; if (d instanceof HTMLDialogElement && d === downOut && outside(d, e)) dlgTryClose(d); downOut = null; });
+  // Esc tuşu da aynı kurala uyar
+  document.addEventListener('cancel', e => { const d = e.target; if (!(d instanceof HTMLDialogElement) || d.id === 'cfDlg') return; e.preventDefault(); dlgTryClose(d); }, true);
 }
 
 /* ---------- toast ---------- */
@@ -125,13 +157,13 @@ async function switchHH(id) {
   await Promise.all(Object.keys(TABLES).map(reload)); renderHH(); toast('Hane değişti: ' + (curHH()?.name || ''));
 }
 async function newHH() {
-  const name = prompt('Yeni hanenin adı', 'Yeni hane'); if (name == null) return;
+  const name = prompt('Yeni hanenin adı', 'Yeni hane'); if (name == null || !name.trim()) return;
   const { data, error } = await sb.rpc('create_household', { p_name: name.trim().slice(0, 80) }); if (error) return fail(error);
   await loadHouseholds(); await switchHH(data);
 }
 function renderHH() {
   const h = curHH(); if (!$('hhName')) return;
-  $('hhName').value = h?.name || ''; $('hhName').disabled = !amOwner();
+  $('hhName').value = h?.name || ''; $('hhName').disabled = !amOwner(); $('hhNameS').hidden = !amOwner();
   $('hhSel').innerHTML = S.households.map(x => `<option value="${esc(x.id)}" ${x.id === S.hh ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
   $('hhSelBox').hidden = S.households.length < 2;
   $('hhMem').textContent = 'Üyeler: ' + hhUsers().map(u => nameOf(u) + (S.hhm.some(m => m.household_id === S.hh && m.user_id === u && m.role === 'owner') ? ' (yönetici)' : '')).join(', ');
@@ -151,15 +183,16 @@ function renderCal() {
   const start = new Date(calM); start.setDate(1 - ((calM.getDay() + 6) % 7));
   const today = ymd(new Date()); let h = GUN.map(g => `<div class="h">${g}</div>`).join('');
   for (let i = 0; i < 42; i++) {
-    const d = new Date(start); d.setDate(start.getDate() + i); const k = ymd(d); const ev = evsOn(k); const bn = billsOn(k, today).length;
-    h += `<button data-d="${k}" class="${d.getMonth() !== calM.getMonth() ? 'x ' : ''}${k === today ? 'today ' : ''}${k === selDay ? 'sel' : ''}" aria-label="${esc(trDate(k))}, ${ev.length} etkinlik${bn ? ', ' + bn + ' fatura' : ''}">${d.getDate()}<span class="dots">${bn ? '<i class="b"></i>' : ''}${ev.slice(0, bn ? 2 : 3).map(e => `<i class="${e.who === 'ortak' ? '' : 'p'}"></i>`).join('')}</span></button>`;
+    const d = new Date(start); d.setDate(start.getDate() + i); const k = ymd(d); const ev = evsOn(k); const bn = billsOn(k, today).length; const tn = myTasksOn(k).length;
+    h += `<button data-d="${k}" class="${d.getMonth() !== calM.getMonth() ? 'x ' : ''}${k === today ? 'today ' : ''}${k === selDay ? 'sel' : ''}" aria-label="${esc(trDate(k))}, ${ev.length} etkinlik${bn ? ', ' + bn + ' fatura' : ''}${tn ? ', ' + tn + ' görev' : ''}">${d.getDate()}<span class="dots">${bn ? '<i class="b"></i>' : ''}${tn ? '<i class="t"></i>' : ''}${ev.slice(0, 3 - !!bn - !!tn).map(e => `<i class="${e.who === 'ortak' ? '' : 'p'}"></i>`).join('')}</span></button>`;
   }
   $('cal').innerHTML = h;
   $('dayT').textContent = trDate(selDay);
-  const de = evsOn(selDay), db = billsOn(selDay, today); $('dayL').innerHTML = de.length || db.length ? db.map(b => billLine(b, true)).join('') + de.map(e => evLi(e)).join('') : '<li class="empty">Bu gün için etkinlik yok.</li>';
+  const de = evsOn(selDay), db = billsOn(selDay, today), dt = myTasksOn(selDay); $('dayL').innerHTML = de.length || db.length || dt.length ? db.map(b => billLine(b, true)).join('') + dt.map(t => tkLi(t)).join('') + de.map(e => evLi(e)).join('') : '<li class="empty">Bu gün için etkinlik yok.</li>';
   const up = S.events.filter(e => e.date >= today).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))).slice(0, 8);
   const ub = calBills().sort((a, b) => a.due_date.localeCompare(b.due_date));
-  $('upL').innerHTML = up.length || ub.length ? ub.map(b => billLine(b, true)).join('') + up.map(e => evLi(e, true)).join('') : '<li class="empty">Yaklaşan etkinlik yok.</li>';
+  const ut = S.tasks.filter(t => t.to_user === S.me && !t.done && t.due && t.due >= today).sort((a, b) => (a.due + (a.due_time || '')).localeCompare(b.due + (b.due_time || ''))).slice(0, 5);
+  $('upL').innerHTML = up.length || ub.length || ut.length ? ub.map(b => billLine(b, true)).join('') + ut.map(t => tkLi(t, true)).join('') + up.map(e => evLi(e, true)).join('') : '<li class="empty">Yaklaşan etkinlik yok.</li>';
 }
 $('cal').onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; selDay = b.dataset.d; const d = parseD(selDay); if (d.getMonth() !== calM.getMonth()) calM = new Date(d.getFullYear(), d.getMonth(), 1); renderCal(); };
 $('pm').onclick = () => { calM.setMonth(calM.getMonth() - 1); renderCal(); };
@@ -186,6 +219,71 @@ $('evF').onsubmit = async ev => {
 };
 $('evDel').onclick = async () => { if (!evEdit) return; $('evDlg').close(); await del('events', evEdit); toast('Etkinlik silindi'); };
 
+/* ---------- takvim içe / dışa aktarma (.ics) ---------- */
+const icsEsc = v => String(v ?? '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/[,;]/g, c => '\\' + c);
+const icsUn = v => String(v ?? '').replace(/\\n/gi, '\n').replace(/\\([,;\\])/g, '$1');
+function icsFold(line) { const out = []; let cur = ''; for (const ch of line) { if (new TextEncoder().encode(cur + ch).length > (out.length ? 74 : 75)) { out.push(cur); cur = ''; } cur += ch; } out.push(cur); return out.join('\r\n '); }
+const d8 = d => d.replace(/-/g, '');
+function icsEvent(uid, title, date, time, note, place) {
+  const l = ['BEGIN:VEVENT', 'UID:' + uid + '@buddhahome', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '')];
+  if (/^\d{2}:\d{2}$/.test(time || '')) {
+    const [h, m] = time.split(':').map(Number); const st = parseD(date); st.setHours(h, m); const en = new Date(st.getTime() + 3600000);
+    l.push(`DTSTART;TZID=Europe/Istanbul:${d8(date)}T${time.replace(':', '')}00`, `DTEND;TZID=Europe/Istanbul:${d8(ymd(en))}T${pad(en.getHours())}${pad(en.getMinutes())}00`);
+  } else l.push('DTSTART;VALUE=DATE:' + d8(date), 'DTEND;VALUE=DATE:' + d8(addDays(date, 1)));
+  l.push('SUMMARY:' + icsEsc(title)); if (note) l.push('DESCRIPTION:' + icsEsc(note)); if (place) l.push('LOCATION:' + icsEsc(place)); l.push('END:VEVENT'); return l;
+}
+function buildIcs() {
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Buddhahome//Takvim//TR', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Buddhahome', 'X-WR-TIMEZONE:Europe/Istanbul',
+    'BEGIN:VTIMEZONE', 'TZID:Europe/Istanbul', 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:+0300', 'TZOFFSETTO:+0300', 'TZNAME:+03', 'END:STANDARD', 'END:VTIMEZONE'];
+  S.events.forEach(e => L.push(...icsEvent(e.ext_uid ? e.ext_uid.replace(/@buddhahome$/, '') : 'ev-' + e.id, e.title, e.date, e.time, e.note, '')));
+  S.tasks.filter(t => t.to_user === S.me && t.due && !t.done).forEach(t => L.push(...icsEvent('tk-' + t.id, 'Görev: ' + t.text, t.due, t.due_time, t.note, t.place)));
+  L.push('END:VCALENDAR'); return L.map(icsFold).join('\r\n') + '\r\n';
+}
+// RFC 5545 ayrıştırıcı (VEVENT'ler; tekrar kuralı varsa ilk tarih alınır)
+function parseIcs(text) {
+  const lines = text.replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '').split(/\r?\n/); const out = []; let ev = null, depth = 0;
+  for (const raw of lines) {
+    if (/^BEGIN:VEVENT/i.test(raw)) { ev = {}; depth = 0; continue; }
+    if (!ev) continue;
+    if (/^BEGIN:/i.test(raw)) { depth++; continue; } if (/^END:VEVENT/i.test(raw)) { out.push(ev); ev = null; continue; } if (/^END:/i.test(raw)) { depth--; continue; } if (depth > 0) continue;
+    const i = raw.indexOf(':'); if (i < 0) continue; const head = raw.slice(0, i), val = raw.slice(i + 1); const [name, ...params] = head.split(';'); const P = Object.fromEntries(params.map(p => p.split('=')).map(([k, v]) => [k.toUpperCase(), (v || '').replace(/"/g, '')]));
+    ev[name.toUpperCase()] = { val, P };
+  }
+  return out.map(e => {
+    const st = e.DTSTART; if (!st || !e.SUMMARY && !e.DESCRIPTION) return null; let date, time = '';
+    const v = st.val.trim();
+    if (st.P.VALUE === 'DATE' || /^\d{8}$/.test(v)) date = v.slice(0, 4) + '-' + v.slice(4, 6) + '-' + v.slice(6, 8);
+    else { const m = v.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?(Z?)$/); if (!m) return null;
+      if (m[7] === 'Z') { const d = new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5])); date = ymd(d); time = pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+      else { date = `${m[1]}-${m[2]}-${m[3]}`; time = m[4] + ':' + m[5]; } }
+    const note = [e.LOCATION ? '📍 ' + icsUn(e.LOCATION.val) : '', e.DESCRIPTION ? icsUn(e.DESCRIPTION.val) : ''].filter(Boolean).join('\n').slice(0, 1000);
+    return { title: icsUn(e.SUMMARY?.val || 'Etkinlik').slice(0, 200), date, time, note, ext_uid: (e.UID?.val || '').slice(0, 300) || null, recurring: !!e.RRULE };
+  }).filter(Boolean);
+}
+function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+const feedUrl = tok => SB_URL + '/functions/v1/ical?t=' + tok;
+async function showFeed() { const { data } = await sb.from('calendar_feeds').select('token').maybeSingle(); const tok = data?.token; $('icUrl').value = tok ? feedUrl(tok) : ''; $('icMake').hidden = !!tok; $('icCopy').hidden = $('icRenew').hidden = !tok; }
+$('icOpen').onclick = () => { whoOpts($('icWho'), true); $('icWho').value = 'ortak'; $('icFile').value = ''; $('icMsg').textContent = ''; $('icMsg').className = 'msg'; $('icDlg').showModal(); showFeed(); };
+$('icX').onclick = () => $('icDlg').close();
+$('icExp').onclick = () => { download('buddhahome-takvim-' + todayS() + '.ics', buildIcs(), 'text/calendar'); toast('Takvim dosyası indirildi'); };
+$('icMake').onclick = async () => { const { error } = await sb.from('calendar_feeds').insert({}); if (error) return fail(error); await showFeed(); toast('Abonelik bağlantısı hazır'); };
+$('icRenew').onclick = async () => { if (!(await confirmBox('Eski bağlantıyı kullanan takvimler güncellenmeyi bırakır. Yeni bağlantıyı onlara tekrar eklemen gerekir.', 'Yenile'))) return; const d = await sb.from('calendar_feeds').delete().eq('user_id', S.me); if (d.error) return fail(d.error); const { error } = await sb.from('calendar_feeds').insert({}); if (error) return fail(error); await showFeed(); toast('Yeni bağlantı oluşturuldu'); };
+$('icCopy').onclick = async () => { try { await navigator.clipboard.writeText($('icUrl').value); toast('Bağlantı kopyalandı'); } catch (e) { $('icUrl').select(); toast('Bağlantıyı seçip kopyala'); } };
+$('icFile').onchange = async () => {
+  const f = $('icFile').files[0]; if (!f) return; const m = $('icMsg'); m.className = 'msg'; m.textContent = 'Okunuyor…';
+  try {
+    if (f.size > 5e6) throw new Error('Dosya çok büyük (en fazla 5 MB).');
+    const items = parseIcs(await f.text()); if (!items.length) throw new Error('Dosyada etkinlik bulunamadı.');
+    const have = new Set(S.events.map(e => e.ext_uid).filter(Boolean)); const who = $('icWho').value || 'ortak';
+    const seen = new Set(); const rows = items.filter(x => !x.ext_uid || (!have.has(x.ext_uid) && !seen.has(x.ext_uid) && seen.add(x.ext_uid))).map(x => ({ title: x.title, date: x.date, time: x.time, note: x.note, ext_uid: x.ext_uid, who, remind: -1 }));
+    const skipped = items.length - rows.length, rec = items.filter(x => x.recurring).length;
+    for (let i = 0; i < rows.length; i += 200) { const { error } = await sb.from('events').insert(rows.slice(i, i + 200)); if (error) throw error; }
+    await reload('events');
+    m.className = 'msg ok'; m.textContent = `${rows.length} etkinlik eklendi.` + (skipped ? ` ${skipped} tanesi zaten vardı.` : '') + (rec ? ` ${rec} tekrarlayan etkinliğin sadece ilk tarihi alındı.` : '');
+  } catch (e) { m.className = 'msg err'; m.textContent = 'Aktarılamadı: ' + (e.message || e); }
+  $('icFile').value = '';
+};
+
 /* ---------- tasks ---------- */
 let tkF = 'bana';
 $('tkSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; tkF = b.dataset.f; [...$('tkSeg').children].forEach(x => x.classList.toggle('on', x === b)); renderTasks(); };
@@ -195,22 +293,37 @@ function checkNewTasks(prev, next) {
   if (!S.ready) return; const old = new Set(prev.map(t => t.id));
   next.filter(t => !old.has(t.id) && t.to_user === S.me && t.from_user !== S.me && !t.done).forEach(t => { toast(nameOf(t.from_user) + ' sana görev gönderdi: ' + t.text); beep(); });
 }
+function tkMeta(t) { return [t.due ? trDate(t.due) + (t.due_time ? ' ' + t.due_time : '') : '', t.place ? '📍 ' + t.place : ''].filter(Boolean).join(' · '); }
 function renderTasks() {
-  whoKeep($('tkTo'), false, partner() || S.me);
   let l = S.tasks.slice(); if (tkF === 'bana') l = l.filter(t => t.to_user === S.me); if (tkF === 'benden') l = l.filter(t => t.from_user === S.me);
   l.sort((a, b) => (a.done - b.done) || (ts(b.created_at) - ts(a.created_at)));
-  $('tkL').innerHTML = l.length ? l.map(t => `<li class="${t.done ? 'done' : ''}"><input type="checkbox" class="chk" data-tk="${esc(t.id)}" ${t.done ? 'checked' : ''} aria-label="Tamamlandı"><div class="t"><span>${esc(t.text)}</span><div class="s">${esc(nameOf(t.from_user))} → ${esc(nameOf(t.to_user))}${t.due ? ' · son gün ' + esc(trDate(t.due)) : ''}${t.done ? ' · tamamlandı' : ''}</div></div><button class="icon" data-tkdel="${esc(t.id)}" aria-label="Sil">✕</button></li>`).join('') : '<li class="empty">Burada görev yok.</li>';
+  $('tkL').innerHTML = l.length ? l.map(t => `<li class="${t.done ? 'done' : ''}"><input type="checkbox" class="chk" data-tk="${esc(t.id)}" ${t.done ? 'checked' : ''} aria-label="Tamamlandı"><div class="t" data-tkopen="${esc(t.id)}" style="cursor:pointer"><span>${esc(t.text)}</span><div class="s">${esc(nameOf(t.from_user))} → ${esc(nameOf(t.to_user))}${tkMeta(t) ? ' · ' + esc(tkMeta(t)) : ''}${t.done ? ' · tamamlandı' : ''}</div>${t.note ? `<div class="tkx">${esc(t.note)}</div>` : ''}</div><button class="icon" data-tkdel="${esc(t.id)}" aria-label="Sil">✕</button></li>`).join('') : '<li class="empty">Burada görev yok.</li>';
   const seen = seenTasks(); const open = S.tasks.filter(t => t.to_user === S.me && !t.done && !seen.includes(t.id)).length;
   const b = $('nav').querySelector('[data-v="gorevler"] .badge'); b.hidden = !open; b.textContent = open;
   if (navigator.setAppBadge) { (open ? navigator.setAppBadge(open) : navigator.clearAppBadge()).catch(() => {}); }
 }
+let tkEdit = null;
+function openTask(t) {
+  tkEdit = t ? t.id : null; $('tkH').textContent = t ? 'Görevi düzenle' : 'Yeni görev'; whoOpts($('tkTo'), false);
+  $('tkT').value = t?.text || ''; $('tkTo').value = t?.to_user || partner() || S.me; $('tkN').value = t?.note || ''; $('tkP').value = t?.place || '';
+  $('tkD').value = t?.due || ''; $('tkTm').value = t?.due_time || ''; $('tkErr').textContent = ''; $('tkDel').hidden = !t; $('tkDlg').showModal(); setTimeout(() => $('tkT').focus(), 50);
+}
+$('tkAdd').onclick = () => openTask(null);
+$('tkX').onclick = () => $('tkDlg').close();
 $('tkF').onsubmit = async e => {
-  e.preventDefault(); const text = $('tkT').value.trim(); if (!text) return; const to = $('tkTo').value || S.me;
-  $('tkT').value = ''; const ok = await ins('tasks', { text, to_user: to, due: $('tkD').value || null }); $('tkD').value = '';
-  if (ok) toast(to === S.me ? 'Görev eklendi' : 'Görev ' + nameOf(to) + ' kişisine gönderildi');
+  e.preventDefault(); const text = $('tkT').value.trim(); if (!text) { $('tkErr').textContent = 'Görevi yazman gerekiyor.'; $('tkT').focus(); return; }
+  const to = $('tkTo').value || S.me; const row = { text, to_user: to, note: $('tkN').value.trim(), place: $('tkP').value.trim(), due: $('tkD').value || null, due_time: $('tkD').value ? $('tkTm').value : '' };
+  $('tkDlg').close();
+  if (tkEdit) { await upd('tasks', tkEdit, row); toast('Görev güncellendi'); }
+  else if (await ins('tasks', row)) toast(to === S.me ? 'Görev eklendi' : 'Görev ' + nameOf(to) + ' kişisine gönderildi');
 };
+$('tkDel').onclick = async () => { if (!tkEdit) return; if (!(await confirmBox('Bu görev silinsin mi?', 'Sil'))) return; $('tkDlg').close(); await del('tasks', tkEdit); toast('Görev silindi'); };
 $('tkL').onchange = e => { const c = e.target.closest('[data-tk]'); if (c) upd('tasks', c.dataset.tk, { done: c.checked }); };
-$('tkL').onclick = e => { const b = e.target.closest('[data-tkdel]'); if (b) del('tasks', b.dataset.tkdel); };
+$('tkL').onclick = e => { const b = e.target.closest('[data-tkdel]'); if (b) return del('tasks', b.dataset.tkdel); const o = e.target.closest('[data-tkopen]'); if (o) openTask(S.tasks.find(t => t.id === o.dataset.tkopen)); };
+document.addEventListener('click', e => { const o = e.target.closest('[data-caltk]'); if (o) openTask(S.tasks.find(t => t.id === o.dataset.caltk)); });
+// takvim: tarihli görevler sadece görevi alan kişiye
+const myTasksOn = day => S.tasks.filter(t => t.to_user === S.me && !t.done && t.due === day).sort((a, b) => (a.due_time || '').localeCompare(b.due_time || ''));
+function tkLi(t, showDate) { return `<li><div class="t" data-caltk="${esc(t.id)}" style="cursor:pointer"><b>${esc(t.text)}</b><div class="s">${showDate ? esc(trDate(t.due)) + ' · ' : ''}${t.due_time ? esc(t.due_time) : 'Tüm gün'}${t.place ? ' · 📍 ' + esc(t.place) : ''}${t.from_user && t.from_user !== S.me ? ' · ' + esc(nameOf(t.from_user)) + ' gönderdi' : ''}</div></div><span class="pill tk">Görev</span></li>`; }
 
 /* ---------- shopping ---------- */
 let curList = ls.get('curList', null);
@@ -290,7 +403,7 @@ async function tick() { try { await sb.rpc('finance_tick'); } catch (e) {} }
 /* ---------- generic form dialog ---------- */
 let fSave = null, fDelete = null;
 function openForm(title, html, onSave, onDelete, okText) {
-  $('fH').textContent = title; $('fBody').innerHTML = html; $('fErr').textContent = ''; fSave = onSave; fDelete = onDelete;
+  $('fH').textContent = title; $('fBody').innerHTML = html; if ($('fDlg').open) resnap($('fDlg')); $('fErr').textContent = ''; fSave = onSave; fDelete = onDelete;
   $('fDel').hidden = !onDelete; $('fOk').hidden = !onSave; $('fOk').textContent = okText || 'Kaydet'; if (!$('fDlg').open) $('fDlg').showModal();
 }
 const fv = id => $(id)?.value ?? '';
@@ -644,7 +757,7 @@ async function saveNote() {
 }
 $('ed').addEventListener('input', dirty); $('ntT').addEventListener('input', dirty);
 $('ntX').onclick = async () => { await saveNote(); $('ntDlg').close(); };
-$('ntDlg').addEventListener('cancel', e => { e.preventDefault(); $('ntX').click(); });
+
 $('ntF').onsubmit = e => e.preventDefault();
 $('ntDel').onclick = async () => { const id = ntEdit; ntDirty = false; clearTimeout(ntTimer); $('ntDlg').close(); if (id) { await del('notes', id); toast('Not silindi'); } };
 /* checklist taps */
@@ -690,14 +803,14 @@ function sizeCanvas() { const r = drC.getBoundingClientRect(), d = devicePixelRa
 function drawStroke(s) { const c = drCtx; c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = s.er ? '#ffffff' : s.col; for (let i = 1; i < s.pts.length; i++) { const a = s.pts[i - 1], b = s.pts[i]; c.lineWidth = (s.er ? 22 : 1.5 + 4.5 * (b[2] || .5)); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); } if (s.pts.length === 1) { const p = s.pts[0]; c.fillStyle = c.strokeStyle; c.beginPath(); c.arc(p[0], p[1], 2, 0, 7); c.fill(); } }
 function redraw() { if (!drCtx) return; drCtx.fillStyle = '#fff'; drCtx.fillRect(0, 0, drC.width, drC.height); strokes.forEach(drawStroke); }
 function pt(e) { const r = drC.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, e.pointerType === 'pen' ? (e.pressure || .5) : .5]; }
-drC.addEventListener('pointerdown', e => { e.preventDefault(); drC.setPointerCapture(e.pointerId); cur = { col: drCol, er: drEraser, pts: [pt(e)] }; strokes.push(cur); drawStroke(cur); });
+drC.addEventListener('pointerdown', e => { e.preventDefault(); drC.setPointerCapture(e.pointerId); cur = { col: drCol, er: drEraser, pts: [pt(e)] }; strokes.push(cur); $('drDlg').dataset.dirty = '1'; drawStroke(cur); });
 drC.addEventListener('pointermove', e => { if (!cur) return; e.preventDefault(); const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; evs.forEach(x => cur.pts.push(pt(x))); const s = { ...cur, pts: cur.pts.slice(-evs.length - 1) }; drawStroke(s); });
 ['pointerup', 'pointercancel'].forEach(t => drC.addEventListener(t, () => { cur = null; }));
 function openDraw() { keepSel(); strokes = []; drEraser = false; $('drEr').classList.remove('on'); $('drDlg').showModal(); requestAnimationFrame(sizeCanvas); }
 $('drTools').onclick = e => { const sw = e.target.closest('[data-col]'); if (sw) { drCol = sw.dataset.col; drEraser = false; $('drEr').classList.remove('on'); document.querySelectorAll('#drTools .sw').forEach(x => x.classList.toggle('on', x === sw)); } };
 $('drEr').onclick = () => { drEraser = !drEraser; $('drEr').classList.toggle('on', drEraser); };
 $('drUndo').onclick = () => { strokes.pop(); redraw(); };
-$('drClr').onclick = () => { strokes = []; redraw(); };
+$('drClr').onclick = () => { strokes = []; redraw(); $('drDlg').dataset.dirty = '1'; };
 $('drX').onclick = () => $('drDlg').close();
 $('drOk').onclick = () => {
   if (!strokes.length) { $('drDlg').close(); return; }
@@ -746,6 +859,14 @@ $('pushTest').onclick = async () => { await ins('tasks', { text: 'Deneme bildiri
 
 /* ---------- release notes ---------- */
 const NOTES = [
+  ['0.1.6', 'Yeni ayarlar ve şifre işlemleri', [
+    'Ayarlar artık bölümlere ayrıldı: Profil, Hane, Görünüm ve Bildirimler ayrı ayrı açılır.',
+    'Profil bölümünden e-posta adresini ve şifreni değiştirebilirsin.',
+    'Giriş ekranında "Şifremi unuttum": e-postana gelen bağlantıyla yeni şifre belirleyebilirsin.',
+    'Yeni görev artık bir pencerede açılır: görev zorunlu; not, mekan, tarih ve saat isteğe bağlı. Tarihli görev, görevi alan kişinin takviminde görünür.',
+    'Takvim > İçe / dışa aktar: Google, iCloud, Outlook takvimleriyle .ics dosyası alışverişi ve canlı abonelik bağlantısı.',
+    'Açılan pencereler dışına dokununca kapanır; kaydedilmemiş değişiklik varsa önce sorar.'
+  ]],
   ['0.1.5', 'Haneler: daha güvenli altyapı', [
     'Uygulama artık "hane" mantığıyla çalışıyor: her bilgi bir haneye ait ve sadece o hanenin üyeleri görebiliyor.',
     'Ayarlar > Hane: hanenin adını değiştirebilir (yönetici), üyeleri görebilirsin.',
@@ -814,12 +935,72 @@ $('pfHead').onchange = e => { pfDraft.head = e.target.value; showPf(); };
 $('pfSize').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { pfDraft.size = +b.dataset.s; showPf(); } };
 
 /* ---------- settings ---------- */
-$('setOpen').onclick = () => { renderHH(); $('nick').value = S.members[S.me]?.name || ''; pfDraft = applyPrefs(S.members[S.me]?.prefs); showPf(); refreshPushState(); $('setDlg').showModal(); };
-$('setX').onclick = () => { applyPrefs(S.members[S.me]?.prefs); $('setDlg').close(); };
-$('setDlg').addEventListener('cancel', () => applyPrefs(S.members[S.me]?.prefs));
-$('setS').onclick = async () => { const name = $('nick').value.trim().slice(0, 30); const prefs = { ...pfDraft }; $('setDlg').close(); ls.set('prefs', prefs); applyPrefs(prefs); prefs.household = S.hh; const { error } = await sb.from('members').update({ name, prefs }).eq('id', S.me); if (error) return fail(error);
-  const hn = $('hhName').value.trim().slice(0, 80); if (amOwner() && hn && hn !== curHH()?.name) { const r = await sb.from('households').update({ name: hn }).eq('id', S.hh); if (r.error) return fail(r.error); await loadHouseholds(); }
-  reload('members'); toast('Ayarlar kaydedildi'); };
+const SECS = { pf: 'pfDlg', hh: 'hhDlg', gv: 'gvDlg', bn: 'bnDlg' };
+let myEmail = '';
+const setMsg = (id, text, kind) => { const m = $(id); m.textContent = text; m.className = 'msg' + (kind ? ' ' + kind : ''); if (kind === 'ok') { const d = m.closest('dialog'); if (d) resnap(d); } };
+async function savePrefs(patch) { const prefs = { ...(S.members[S.me]?.prefs || {}), ...patch, household: S.hh }; const { error } = await sb.from('members').update({ prefs }).eq('id', S.me); if (error) { fail(error); return false; } if (S.members[S.me]) S.members[S.me].prefs = prefs; return true; }
+function openSec(k) {
+  $('setDlg').close();
+  if (k === 'pf') { $('nick').value = S.members[S.me]?.name || ''; $('pfMail').textContent = myEmail || '…'; ['newMail', 'curPw', 'newPw', 'newPw2'].forEach(i => $(i).value = ''); setMsg('mailMsg', ''); setMsg('pwMsg', ''); }
+  if (k === 'hh') renderHH();
+  if (k === 'gv') { pfDraft = applyPrefs(S.members[S.me]?.prefs); showPf(); }
+  if (k === 'bn') refreshPushState();
+  $(SECS[k]).showModal();
+}
+function backToMenu(d) { d.close(); if (d.id === 'gvDlg') applyPrefs(S.members[S.me]?.prefs); openMenu(); }
+function openMenu() { $('smPf').textContent = (S.members[S.me]?.name || 'Ad') + (myEmail ? ' · ' + myEmail : ''); $('smHh').textContent = (curHH()?.name || 'Hane') + ' · ' + hhUsers().length + ' kişi'; $('setDlg').showModal(); }
+$('setOpen').onclick = async () => { openMenu(); const { data } = await sb.auth.getUser(); myEmail = data?.user?.email || ''; $('smPf').textContent = (S.members[S.me]?.name || 'Ad') + (myEmail ? ' · ' + myEmail : ''); };
+$('setX').onclick = () => $('setDlg').close();
+document.querySelectorAll('.smenu [data-sec]').forEach(b => b.onclick = () => openSec(b.dataset.sec));
+document.querySelectorAll('dialog.sec [data-back]').forEach(b => b.onclick = () => backToMenu(b.closest('dialog')));
+$('gvDlg').addEventListener('close', () => applyPrefs(S.members[S.me]?.prefs));
+$('gvX').onclick = () => backToMenu($('gvDlg'));
+$('gvS').onclick = async () => { const p = { body: pfDraft.body, head: pfDraft.head, size: pfDraft.size }; ls.set('prefs', { ...(S.members[S.me]?.prefs || {}), ...p }); if (await savePrefs(p)) { toast('Görünüm kaydedildi'); backToMenu($('gvDlg')); } };
+$('nickS').onclick = async () => { const name = $('nick').value.trim().slice(0, 30); const { error } = await sb.from('members').update({ name }).eq('id', S.me); if (error) return fail(error); await reload('members'); resnap($('pfDlg')); toast('Adın kaydedildi'); };
+$('hhNameS').onclick = async () => { const hn = $('hhName').value.trim().slice(0, 80); if (!amOwner() || !hn) return; const r = await sb.from('households').update({ name: hn }).eq('id', S.hh); if (r.error) return fail(r.error); await loadHouseholds(); renderHH(); resnap($('hhDlg')); toast('Hane adı kaydedildi'); };
+const backUrl = () => location.origin + location.pathname;
+$('mailS').onclick = async () => {
+  const email = $('newMail').value.trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return setMsg('mailMsg', 'Geçerli bir e-posta yaz.', 'err');
+  if (email === myEmail) return setMsg('mailMsg', 'Bu zaten şu anki adresin.', 'err');
+  $('mailS').disabled = true; setMsg('mailMsg', 'Bekle…');
+  const { error } = await sb.auth.updateUser({ email }, { emailRedirectTo: backUrl() });
+  $('mailS').disabled = false;
+  if (error) return setMsg('mailMsg', /rate|seconds/i.test(error.message) ? 'Çok sık denendi, biraz sonra tekrar dene.' : /already/i.test(error.message) ? 'Bu e-posta başka bir hesapta kayıtlı.' : 'Değiştirilemedi: ' + error.message, 'err');
+  setMsg('mailMsg', 'Onay bağlantısı gönderildi. Değişiklik, e-postadaki bağlantıya tıklayınca geçerli olur (eski adresine de onay gidebilir).', 'ok');
+};
+$('pwS').onclick = async () => {
+  const cur = $('curPw').value, pw = $('newPw').value, pw2 = $('newPw2').value;
+  if (!cur) return setMsg('pwMsg', 'Şu anki şifreni yaz.', 'err');
+  if (pw.length < 8) return setMsg('pwMsg', 'Yeni şifre en az 8 karakter olmalı.', 'err');
+  if (pw !== pw2) return setMsg('pwMsg', 'Yeni şifreler aynı değil.', 'err');
+  if (pw === cur) return setMsg('pwMsg', 'Yeni şifre eskisiyle aynı olamaz.', 'err');
+  $('pwS').disabled = true; setMsg('pwMsg', 'Bekle…');
+  const chk = await sb.auth.signInWithPassword({ email: myEmail, password: cur });
+  if (chk.error) { $('pwS').disabled = false; return setMsg('pwMsg', 'Şu anki şifre yanlış.', 'err'); }
+  const { error } = await sb.auth.updateUser({ password: pw });
+  $('pwS').disabled = false;
+  if (error) return setMsg('pwMsg', /weak|short|pwned|leaked/i.test(error.message) ? 'Bu şifre çok zayıf, daha güçlü bir şifre seç.' : 'Değiştirilemedi: ' + error.message, 'err');
+  ['curPw', 'newPw', 'newPw2'].forEach(i => $(i).value = ''); setMsg('pwMsg', 'Şifren değişti.', 'ok'); toast('Şifren değişti');
+};
+// şifremi unuttum
+$('lgForgot').onclick = async () => {
+  const email = $('lgE').value.trim(); $('lgMsg').className = 'msg';
+  if (!email) { $('lgMsg').className = 'msg err'; $('lgMsg').textContent = 'Önce yukarıya e-posta adresini yaz, sonra "Şifremi unuttum"a bas.'; $('lgE').focus(); return; }
+  $('lgForgot').disabled = true; $('lgMsg').textContent = 'Bekle…';
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: backUrl() });
+  $('lgForgot').disabled = false;
+  if (error && /rate|seconds/i.test(error.message)) { $('lgMsg').className = 'msg err'; $('lgMsg').textContent = 'Çok sık denendi, biraz sonra tekrar dene.'; return; }
+  $('lgMsg').textContent = 'Bu adres kayıtlıysa şifre sıfırlama bağlantısı gönderildi. E-postanı (ve gereksiz klasörünü) kontrol et, bağlantıya tıkla.';
+};
+$('rpF').onsubmit = async e => {
+  e.preventDefault(); const pw = $('rpPw').value, pw2 = $('rpPw2').value;
+  if (pw.length < 8) return setMsg('rpMsg', 'Şifre en az 8 karakter olmalı.', 'err');
+  if (pw !== pw2) return setMsg('rpMsg', 'Şifreler aynı değil.', 'err');
+  $('rpS').disabled = true; const { error } = await sb.auth.updateUser({ password: pw }); $('rpS').disabled = false;
+  if (error) return setMsg('rpMsg', 'Kaydedilemedi: ' + error.message, 'err');
+  $('rpDlg').close(); toast('Yeni şifren kaydedildi');
+};
 
 /* ---------- start ---------- */
 function renderAll() { if (!S.me) return; renderCal(); renderTasks(); renderShop(); renderFinance(); renderNotes(); $('who').textContent = 'Merhaba ' + nameOf(S.me); }
@@ -846,6 +1027,7 @@ async function start(session) {
 route();
 let started = false;
 sb.auth.onAuthStateChange((ev, session) => {
+  if (ev === 'PASSWORD_RECOVERY') setTimeout(() => { setMsg('rpMsg', ''); $('rpDlg').showModal(); }, 300);
   if (session && !started) { started = true; setTimeout(() => start(session), 0); }
   if (!session) { started = false; $('appWrap').hidden = true; $('setOpen').hidden = true; $('login').hidden = false; $('who').textContent = ''; }
 });
