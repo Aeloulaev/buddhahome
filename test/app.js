@@ -1,5 +1,5 @@
 {
-const VERSION = '0.1.5-test1';
+const VERSION = '0.1.6-test1';
 // TEST veritabanı (buddhahome-test). tools/promote.py canlıya kopyalarken bu üç değeri canlınınkilerle değiştirir.
 const SB_URL = 'https://zjryxujdneliabzkzvbv.supabase.co';
 const SB_KEY = 'sb_publishable_jifAcac2eaarfs5gpPJ5WA_wFKJvuZE';
@@ -132,7 +132,7 @@ async function newHH() {
 }
 function renderHH() {
   const h = curHH(); if (!$('hhName')) return;
-  $('hhName').value = h?.name || ''; $('hhName').disabled = !amOwner();
+  $('hhName').value = h?.name || ''; $('hhName').disabled = !amOwner(); $('hhNameS').hidden = !amOwner();
   $('hhSel').innerHTML = S.households.map(x => `<option value="${esc(x.id)}" ${x.id === S.hh ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
   $('hhSelBox').hidden = S.households.length < 2;
   $('hhMem').textContent = 'Üyeler: ' + hhUsers().map(u => nameOf(u) + (S.hhm.some(m => m.household_id === S.hh && m.user_id === u && m.role === 'owner') ? ' (yönetici)' : '')).join(', ');
@@ -747,6 +747,11 @@ $('pushTest').onclick = async () => { await ins('tasks', { text: 'Deneme bildiri
 
 /* ---------- release notes ---------- */
 const NOTES = [
+  ['0.1.6', 'Yeni ayarlar ve şifre işlemleri', [
+    'Ayarlar artık bölümlere ayrıldı: Profil, Hane, Görünüm ve Bildirimler ayrı ayrı açılır.',
+    'Profil bölümünden e-posta adresini ve şifreni değiştirebilirsin.',
+    'Giriş ekranında "Şifremi unuttum": e-postana gelen bağlantıyla yeni şifre belirleyebilirsin.'
+  ]],
   ['0.1.5', 'Haneler: daha güvenli altyapı', [
     'Uygulama artık "hane" mantığıyla çalışıyor: her bilgi bir haneye ait ve sadece o hanenin üyeleri görebiliyor.',
     'Ayarlar > Hane: hanenin adını değiştirebilir (yönetici), üyeleri görebilirsin.',
@@ -815,12 +820,73 @@ $('pfHead').onchange = e => { pfDraft.head = e.target.value; showPf(); };
 $('pfSize').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { pfDraft.size = +b.dataset.s; showPf(); } };
 
 /* ---------- settings ---------- */
-$('setOpen').onclick = () => { renderHH(); $('nick').value = S.members[S.me]?.name || ''; pfDraft = applyPrefs(S.members[S.me]?.prefs); showPf(); refreshPushState(); $('setDlg').showModal(); };
-$('setX').onclick = () => { applyPrefs(S.members[S.me]?.prefs); $('setDlg').close(); };
-$('setDlg').addEventListener('cancel', () => applyPrefs(S.members[S.me]?.prefs));
-$('setS').onclick = async () => { const name = $('nick').value.trim().slice(0, 30); const prefs = { ...pfDraft }; $('setDlg').close(); ls.set('prefs', prefs); applyPrefs(prefs); prefs.household = S.hh; const { error } = await sb.from('members').update({ name, prefs }).eq('id', S.me); if (error) return fail(error);
-  const hn = $('hhName').value.trim().slice(0, 80); if (amOwner() && hn && hn !== curHH()?.name) { const r = await sb.from('households').update({ name: hn }).eq('id', S.hh); if (r.error) return fail(r.error); await loadHouseholds(); }
-  reload('members'); toast('Ayarlar kaydedildi'); };
+const SECS = { pf: 'pfDlg', hh: 'hhDlg', gv: 'gvDlg', bn: 'bnDlg' };
+let myEmail = '';
+const setMsg = (id, text, kind) => { const m = $(id); m.textContent = text; m.className = 'msg' + (kind ? ' ' + kind : ''); };
+async function savePrefs(patch) { const prefs = { ...(S.members[S.me]?.prefs || {}), ...patch, household: S.hh }; const { error } = await sb.from('members').update({ prefs }).eq('id', S.me); if (error) { fail(error); return false; } if (S.members[S.me]) S.members[S.me].prefs = prefs; return true; }
+function openSec(k) {
+  $('setDlg').close();
+  if (k === 'pf') { $('nick').value = S.members[S.me]?.name || ''; $('pfMail').textContent = myEmail || '…'; ['newMail', 'curPw', 'newPw', 'newPw2'].forEach(i => $(i).value = ''); setMsg('mailMsg', ''); setMsg('pwMsg', ''); }
+  if (k === 'hh') renderHH();
+  if (k === 'gv') { pfDraft = applyPrefs(S.members[S.me]?.prefs); showPf(); }
+  if (k === 'bn') refreshPushState();
+  $(SECS[k]).showModal();
+}
+function backToMenu(d) { d.close(); if (d.id === 'gvDlg') applyPrefs(S.members[S.me]?.prefs); openMenu(); }
+function openMenu() { $('smPf').textContent = (S.members[S.me]?.name || 'Ad') + (myEmail ? ' · ' + myEmail : ''); $('smHh').textContent = (curHH()?.name || 'Hane') + ' · ' + hhUsers().length + ' kişi'; $('setDlg').showModal(); }
+$('setOpen').onclick = async () => { openMenu(); const { data } = await sb.auth.getUser(); myEmail = data?.user?.email || ''; $('smPf').textContent = (S.members[S.me]?.name || 'Ad') + (myEmail ? ' · ' + myEmail : ''); };
+$('setX').onclick = () => $('setDlg').close();
+document.querySelectorAll('.smenu [data-sec]').forEach(b => b.onclick = () => openSec(b.dataset.sec));
+document.querySelectorAll('dialog.sec [data-back]').forEach(b => b.onclick = () => backToMenu(b.closest('dialog')));
+$('gvDlg').addEventListener('cancel', () => applyPrefs(S.members[S.me]?.prefs));
+$('gvX').onclick = () => backToMenu($('gvDlg'));
+$('gvS').onclick = async () => { const p = { body: pfDraft.body, head: pfDraft.head, size: pfDraft.size }; ls.set('prefs', { ...(S.members[S.me]?.prefs || {}), ...p }); if (await savePrefs(p)) { toast('Görünüm kaydedildi'); backToMenu($('gvDlg')); } };
+$('nickS').onclick = async () => { const name = $('nick').value.trim().slice(0, 30); const { error } = await sb.from('members').update({ name }).eq('id', S.me); if (error) return fail(error); await reload('members'); toast('Adın kaydedildi'); };
+$('hhNameS').onclick = async () => { const hn = $('hhName').value.trim().slice(0, 80); if (!amOwner() || !hn) return; const r = await sb.from('households').update({ name: hn }).eq('id', S.hh); if (r.error) return fail(r.error); await loadHouseholds(); renderHH(); toast('Hane adı kaydedildi'); };
+const backUrl = () => location.origin + location.pathname;
+$('mailS').onclick = async () => {
+  const email = $('newMail').value.trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return setMsg('mailMsg', 'Geçerli bir e-posta yaz.', 'err');
+  if (email === myEmail) return setMsg('mailMsg', 'Bu zaten şu anki adresin.', 'err');
+  $('mailS').disabled = true; setMsg('mailMsg', 'Bekle…');
+  const { error } = await sb.auth.updateUser({ email }, { emailRedirectTo: backUrl() });
+  $('mailS').disabled = false;
+  if (error) return setMsg('mailMsg', /rate|seconds/i.test(error.message) ? 'Çok sık denendi, biraz sonra tekrar dene.' : /already/i.test(error.message) ? 'Bu e-posta başka bir hesapta kayıtlı.' : 'Değiştirilemedi: ' + error.message, 'err');
+  setMsg('mailMsg', 'Onay bağlantısı gönderildi. Değişiklik, e-postadaki bağlantıya tıklayınca geçerli olur (eski adresine de onay gidebilir).', 'ok');
+};
+$('pwS').onclick = async () => {
+  const cur = $('curPw').value, pw = $('newPw').value, pw2 = $('newPw2').value;
+  if (!cur) return setMsg('pwMsg', 'Şu anki şifreni yaz.', 'err');
+  if (pw.length < 8) return setMsg('pwMsg', 'Yeni şifre en az 8 karakter olmalı.', 'err');
+  if (pw !== pw2) return setMsg('pwMsg', 'Yeni şifreler aynı değil.', 'err');
+  if (pw === cur) return setMsg('pwMsg', 'Yeni şifre eskisiyle aynı olamaz.', 'err');
+  $('pwS').disabled = true; setMsg('pwMsg', 'Bekle…');
+  const chk = await sb.auth.signInWithPassword({ email: myEmail, password: cur });
+  if (chk.error) { $('pwS').disabled = false; return setMsg('pwMsg', 'Şu anki şifre yanlış.', 'err'); }
+  const { error } = await sb.auth.updateUser({ password: pw });
+  $('pwS').disabled = false;
+  if (error) return setMsg('pwMsg', /weak|short|pwned|leaked/i.test(error.message) ? 'Bu şifre çok zayıf, daha güçlü bir şifre seç.' : 'Değiştirilemedi: ' + error.message, 'err');
+  ['curPw', 'newPw', 'newPw2'].forEach(i => $(i).value = ''); setMsg('pwMsg', 'Şifren değişti.', 'ok'); toast('Şifren değişti');
+};
+// şifremi unuttum
+$('lgForgot').onclick = async () => {
+  const email = $('lgE').value.trim(); $('lgMsg').className = 'msg';
+  if (!email) { $('lgMsg').className = 'msg err'; $('lgMsg').textContent = 'Önce yukarıya e-posta adresini yaz, sonra "Şifremi unuttum"a bas.'; $('lgE').focus(); return; }
+  $('lgForgot').disabled = true; $('lgMsg').textContent = 'Bekle…';
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: backUrl() });
+  $('lgForgot').disabled = false;
+  if (error && /rate|seconds/i.test(error.message)) { $('lgMsg').className = 'msg err'; $('lgMsg').textContent = 'Çok sık denendi, biraz sonra tekrar dene.'; return; }
+  $('lgMsg').textContent = 'Bu adres kayıtlıysa şifre sıfırlama bağlantısı gönderildi. E-postanı (ve gereksiz klasörünü) kontrol et, bağlantıya tıkla.';
+};
+$('rpF').onsubmit = async e => {
+  e.preventDefault(); const pw = $('rpPw').value, pw2 = $('rpPw2').value;
+  if (pw.length < 8) return setMsg('rpMsg', 'Şifre en az 8 karakter olmalı.', 'err');
+  if (pw !== pw2) return setMsg('rpMsg', 'Şifreler aynı değil.', 'err');
+  $('rpS').disabled = true; const { error } = await sb.auth.updateUser({ password: pw }); $('rpS').disabled = false;
+  if (error) return setMsg('rpMsg', 'Kaydedilemedi: ' + error.message, 'err');
+  $('rpDlg').close(); toast('Yeni şifren kaydedildi');
+};
+$('rpDlg').addEventListener('cancel', e => e.preventDefault());
 
 /* ---------- start ---------- */
 function renderAll() { if (!S.me) return; renderCal(); renderTasks(); renderShop(); renderFinance(); renderNotes(); $('who').textContent = 'Merhaba ' + nameOf(S.me); }
@@ -847,6 +913,7 @@ async function start(session) {
 route();
 let started = false;
 sb.auth.onAuthStateChange((ev, session) => {
+  if (ev === 'PASSWORD_RECOVERY') setTimeout(() => { setMsg('rpMsg', ''); $('rpDlg').showModal(); }, 300);
   if (session && !started) { started = true; setTimeout(() => start(session), 0); }
   if (!session) { started = false; $('appWrap').hidden = true; $('setOpen').hidden = true; $('login').hidden = false; $('who').textContent = ''; }
 });
