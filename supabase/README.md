@@ -1,11 +1,11 @@
 # Supabase: veritabanı yapısı
 
-İki ayrı Supabase projesi var (ikisi de "evim" organizasyonunda, ücretsiz plan):
+İki ayrı Supabase projesi var (ikisi de aynı organizasyonda, ücretsiz plan):
 
 | | Proje | Ref | Kullanan |
 |---|---|---|---|
-| Canlı | `evimiz` | `ufvgktwbnwuuckmyyrib` | kökteki uygulama (https://aeloulaev.github.io/evim/) |
-| Test | `buddhahome-test` | `zjryxujdneliabzkzvbv` | `test/` (https://aeloulaev.github.io/evim/test/) |
+| Canlı | `evimiz` | `ufvgktwbnwuuckmyyrib` | kökteki uygulama (https://aeloulaev.github.io/buddhahome/) |
+| Test | `buddhahome-test` | `zjryxujdneliabzkzvbv` | `test/` (https://aeloulaev.github.io/buddhahome/test/) |
 
 `test/app.js` en üstteki `SB_URL`, `SB_KEY`, `VAPID_PUB` test projesini gösterir. `tools/promote.py` canlıya kopyalarken bu üçünü canlı değerlerle değiştirir.
 
