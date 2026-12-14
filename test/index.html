@@ -65,6 +65,9 @@ nav .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--main)
 .dots i{width:6px;height:6px;border-radius:50%;background:var(--main)}
 .dots i.p{background:var(--sun)}
 .dots i.b{background:#e8b04b}
+.dots i.t{background:#7fb3ff}
+.pill.tk{background:#1f3550;color:#cfe2ff}
+.tkx{color:var(--mut);font-size:0.8125rem;margin-top:2px;white-space:pre-wrap}
 .sel .dots i{background:#fff}
 .calhead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .calhead b{flex:1;font-size:1.25rem}
@@ -241,7 +244,7 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
 <div id="status">Bağlanıyor…</div>
 
 <section class="panel" id="v-takvim" hidden>
-  <h2>Takvim</h2>
+  <div class="calhead"><h2 style="margin:0;flex:1">Takvim</h2><button type="button" class="ghost" id="icOpen">İçe / dışa aktar</button></div>
   <div class="calhead"><button class="icon" id="pm" aria-label="Önceki ay">‹</button><b id="mon"></b><button class="icon" id="nm" aria-label="Sonraki ay">›</button><button class="ghost" id="tod">Bugün</button></div>
   <div class="cal" id="cal"></div>
   <h3 id="dayT"></h3>
@@ -252,13 +255,7 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
 </section>
 
 <section class="panel" id="v-gorevler" hidden>
-  <h2>Görevler</h2>
-  <form id="tkF" class="row">
-    <input id="tkT" placeholder="Ne yapılsın? (ör. Faturayı öde)" required maxlength="200">
-    <select id="tkTo" aria-label="Kime"></select>
-    <input id="tkD" type="date" aria-label="Son tarih">
-    <button>Gönder</button>
-  </form>
+  <div class="calhead"><h2 style="margin:0;flex:1">Görevler</h2><button type="button" id="tkAdd">+ Yeni görev</button></div>
   <div class="seg" style="margin-top:12px" id="tkSeg"><button data-f="bana" class="on">Bana gelen</button><button data-f="benden">Benim gönderdiğim</button><button data-f="tum">Hepsi</button></div>
   <ul class="list" id="tkL"></ul>
 </section>
@@ -380,7 +377,7 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
   <div class="right"><button type="button" class="ghost" id="evDel">Sil</button><button type="button" class="ghost" id="evX">Vazgeç</button><button id="evS">Kaydet</button></div>
 </form></dialog>
 
-<dialog id="ntDlg"><form method="dialog" id="ntF">
+<dialog id="ntDlg" data-autosave="1"><form method="dialog" id="ntF">
   <div class="ntTop"><input id="ntT" maxlength="120" placeholder="Başlık" aria-label="Başlık"><button type="button" class="ghost" id="ntPin" aria-pressed="false">Sabitle</button></div>
   <div class="tb" id="tb">
     <button type="button" data-cmd="h1" title="Başlık"><b>Başlık</b></button>
@@ -397,7 +394,7 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
     <button type="button" data-cmd="draw" title="Kalemle çiz">✎ Çizim</button>
   </div>
   <div id="ed" class="rich" contenteditable="true" spellcheck="true" aria-label="Not içeriği"></div>
-  <div class="ntBot"><button type="button" class="ghost" id="ntDel">Notu sil</button><span class="msg" id="ntSt" style="margin:0;align-self:center"></span><button type="button" id="ntX">Bitti</button></div>
+  <div class="ntBot"><button type="button" class="ghost" id="ntDel">Notu sil</button><span class="msg" id="ntSt" style="margin:0;align-self:center"></span><button type="button" id="ntX" data-close>Bitti</button></div>
 </form></dialog>
 
 <dialog id="drDlg"><form method="dialog">
@@ -502,7 +499,42 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
   <div class="hint" id="iosHint" hidden>iPhone ve iPad'de bildirim için önce Safari'de Paylaş simgesine dokunup <b>Ana Ekrana Ekle</b> de, sonra uygulamayı ana ekrandaki simgeden açıp bu düğmeye bas.</div>
 </form></dialog>
 
-<dialog id="rpDlg"><form method="dialog" id="rpF">
+<dialog id="tkDlg"><form method="dialog" id="tkF">
+  <h2 id="tkH">Yeni görev</h2>
+  <label for="tkT">Görev <span aria-hidden="true">*</span></label><input id="tkT" placeholder="Ne yapılsın? (ör. Faturayı öde)" required maxlength="200">
+  <label for="tkTo">Kime</label><select id="tkTo"></select>
+  <label for="tkN">Not (isteğe bağlı)</label><textarea id="tkN" rows="2" maxlength="1000" placeholder="Ayrıntı, hatırlatma…"></textarea>
+  <label for="tkP">Mekan (isteğe bağlı)</label><input id="tkP" maxlength="160" placeholder="ör. Migros Kadıköy">
+  <div class="row"><div><label for="tkD">Tarih (isteğe bağlı)</label><input id="tkD" type="date"></div><div><label for="tkTm">Saat (isteğe bağlı)</label><input id="tkTm" type="time"></div></div>
+  <p class="msg" style="margin-top:6px">Tarih girersen görev, görevi alan kişinin takviminde görünür.</p>
+  <p class="msg err" id="tkErr"></p>
+  <div class="right"><button type="button" class="ghost" id="tkDel">Sil</button><button type="button" class="ghost" id="tkX">Vazgeç</button><button id="tkS">Kaydet</button></div>
+</form></dialog>
+
+<dialog id="icDlg" data-autosave="1"><form method="dialog">
+  <h2>Takvimi içe / dışa aktar</h2>
+  <h3>Dışa aktar (dosya)</h3>
+  <p class="msg" style="margin-top:0">Takvimdeki etkinlikleri ve sana verilen tarihli görevleri tek bir <b>.ics</b> dosyası olarak indir. Google Takvim, Apple/iCloud Takvim, Outlook ve diğer takvimler bu dosyayı içe alabilir.</p>
+  <div class="right" style="justify-content:flex-start"><button type="button" id="icExp">.ics dosyasını indir</button></div>
+  <h3>Canlı abonelik bağlantısı</h3>
+  <p class="msg" style="margin-top:0">Bu bağlantıyı Google Takvim'de "Diğer takvimler > URL ile", iPhone/iPad'de "Ayarlar > Takvim > Hesaplar > Hesap Ekle > Diğer > Abone Olunan Takvim", Outlook'ta "Takvim ekle > Web'den abone ol" ile ekle. Buddhahome'daki değişiklikler orada kendiliğinden görünür (takvim uygulaması birkaç saatte bir yeniler). Bağlantı gizlidir; bilen herkes takvimini görebilir.</p>
+  <input id="icUrl" readonly placeholder="Henüz bağlantı oluşturulmadı" aria-label="Abonelik bağlantısı">
+  <div class="right" style="justify-content:flex-start"><button type="button" id="icMake">Bağlantı oluştur</button><button type="button" class="ghost" id="icCopy" hidden>Kopyala</button><button type="button" class="ghost" id="icRenew" hidden>Yenile (eskisini iptal et)</button></div>
+  <h3>İçe aktar</h3>
+  <p class="msg" style="margin-top:0">Google Takvim (Ayarlar > İçe ve dışa aktar), iCloud, Outlook veya başka bir takvimden indirdiğin <b>.ics</b> dosyasını seç. Aynı dosyayı iki kez aktarırsan etkinlikler tekrar eklenmez.</p>
+  <div class="row"><div><label for="icWho">Kimin takvimine</label><select id="icWho"></select></div></div>
+  <input id="icFile" type="file" accept=".ics,text/calendar" aria-label="Takvim dosyası">
+  <p class="msg" id="icMsg"></p>
+  <div class="right"><button type="button" data-close id="icX">Kapat</button></div>
+</form></dialog>
+
+<dialog id="cfDlg" class="confirm"><form method="dialog">
+  <h2 id="cfH">Emin misin?</h2>
+  <p id="cfT" style="margin:0"></p>
+  <div class="right"><button type="button" class="ghost" id="cfNo">Vazgeç</button><button type="button" id="cfYes">Tamam</button></div>
+</form></dialog>
+
+<dialog id="rpDlg" class="confirm"><form method="dialog" id="rpF">
   <h2>Yeni şifre belirle</h2>
   <p class="msg" style="margin-top:0">E-postadaki bağlantıyla geldin. Yeni şifreni yaz.</p>
   <div class="row"><div><label for="rpPw">Yeni şifre</label><input id="rpPw" type="password" minlength="8" required autocomplete="new-password"></div><div><label for="rpPw2">Yeni şifre (tekrar)</label><input id="rpPw2" type="password" minlength="8" required autocomplete="new-password"></div></div>
@@ -512,6 +544,6 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
 
 <script src="../supabase.js?v=2.119.1"></script>
 <script src="purify.min.js?v=3.5.0"></script>
-<script src="app.js?v=0.1.6-test1"></script>
+<script src="app.js?v=0.1.6-test2"></script>
 </body>
 </html>

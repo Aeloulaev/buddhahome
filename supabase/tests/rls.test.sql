@@ -1,7 +1,7 @@
 -- Güvenlik testi: bir hane başka bir hanenin verisini göremez, değiştiremez.
 -- Çalıştırma: supabase db start && supabase test db   (GitHub Actions bunu her PR'da otomatik yapar)
 begin;
-select plan(44);
+select plan(50);
 
 -- kurulum (postgres olarak): kayıt kapısını aç, 3 kullanıcı ve 2 hane
 insert into private.config(key, value) values ('signups', 'open') on conflict (key) do update set value = 'open';
@@ -101,12 +101,20 @@ select lives_ok($$select public.create_household('İkinci ev')$$, 'a1 yeni hane 
 select is((select count(*)::int from public.households), 2, 'a1 iki haneye üye');
 select is((select count(*)::int from public.categories c join public.households h on h.id = c.household_id where h.name = 'İkinci ev'), 13, 'yeni haneye başlangıç kategorileri eklendi');
 
+select lives_ok($$insert into public.calendar_feeds default values$$, 'a1 takvim abonelik bağlantısı oluşturur');
+select throws_ok($$insert into public.calendar_feeds (user_id) values ('00000000-0000-0000-0000-0000000000a2')$$, '42501', null, 'a1 başkası adına abonelik oluşturamaz');
+select is((select count(*)::int from public.calendar_feeds), 1, 'a1 sadece kendi bağlantısını görür');
+select throws_ok($$select public.calendar_feed('x')$$, '42501', null, 'abonelik içeriği uygulamadan okunamaz (sadece sunucu)');
+reset role;
+select isnt((select public.calendar_feed(token) from public.calendar_feeds where user_id = '00000000-0000-0000-0000-0000000000a1'), null, 'sunucu anahtarla abonelik içeriğini okur');
+
 -- ===== giriş yapmamış ziyaretçi =====
 reset role;
 set local role anon;
 select throws_ok($$select count(*) from public.notes$$, '42501', null, 'ziyaretçi notlara erişemez');
 select throws_ok($$select count(*) from public.households$$, '42501', null, 'ziyaretçi hanelere erişemez');
 select throws_ok($$select public.create_household('x')$$, '42501', null, 'ziyaretçi hane oluşturamaz');
+select throws_ok($$select count(*) from public.calendar_feeds$$, '42501', null, 'ziyaretçi abonelik bağlantılarını göremez');
 reset role;
 
 -- kayıt kapısı kapalıyken 3'ten fazla profil açılamaz
