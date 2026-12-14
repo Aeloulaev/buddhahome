@@ -229,3 +229,9 @@ begin
   end loop;
 end $$;
 revoke execute on function private.run_reminders(), private.on_task_insert(), private.run_finance(), private.on_new_user() from public, anon, authenticated;
+
+-- giriş yapmamış ziyaretçi (anon) hiçbir tabloya ve fonksiyona dokunamaz (RLS'e ek, ikinci kat koruma)
+revoke all on all tables in schema public from anon;
+revoke execute on all functions in schema public from anon;
+alter default privileges in schema public revoke all on tables from anon;
+alter default privileges in schema public revoke execute on functions from anon;
