@@ -26,12 +26,15 @@ Buddhahome, Deniz ve eşi Özge için yapılmış **iki kişilik, özel bir aile
 | `test/sw.js` | Service worker: önbellek adı `CACHE` ve push bildirimleri |
 | Kökteki `index.html`, `app.js`, `sw.js`, `manifest.webmanifest`, ikonlar | Canlı sürüm. **Elle düzenlenmez**, yalnızca aşağıdaki araçla güncellenir. |
 | `supabase.js`, `purify.min.js` | Hazır kütüphaneler; test de kökteki `supabase.js`'i kullanır |
+| `supabase/` | Veritabanı şeması (`migrations/`) ve bildirim fonksiyonu (`functions/push`) |
 | `tools/promote.py` | Testi canlıya kopyalar: `python3 tools/promote.py <sürüm>` (sürümü ve `CACHE` adını ayarlar) |
 
 ## Supabase (veritabanı)
 
-- **Test ve canlı aynı veritabanını kullanır.** Testte yapılan bir şey gerçek veriyi değiştirir.
-- Şema değişiklikleri **sadece eklemeli** olur: yeni tablo ya da yeni sütun eklenir; mevcut tablo, sütun veya veri silinmez, adı değiştirilmez. Canlıdaki eski sürüm de çalışmaya devam etmeli.
+- **Test ve canlı ayrı veritabanları kullanır.** Test (`test/`) `buddhahome-test` projesine, canlı `evimiz` projesine bağlıdır. Testte yapılanlar gerçek veriyi etkilemez; `tools/promote.py` canlıya kopyalarken adresi ve anahtarı canlı değerlerle değiştirir.
+- Şema değişiklikleri `supabase/migrations/` içine dosya olarak yazılır, önce test projesine uygulanır; canlıya ancak Deniz "pushla" deyince uygulanır.
+- Canlıdaki şema değişiklikleri hâlâ **sadece eklemeli** olur: yeni tablo ya da yeni sütun eklenir; mevcut tablo, sütun veya veri silinmez, adı değiştirilmez. Canlıdaki eski sürüm de çalışmaya devam etmeli.
+- Ayrıntılar: `supabase/README.md`.
 - Her tabloda RLS (satır düzeyi güvenlik) açık kalır; yeni tabloya da üyelere özel kural eklenir.
 
 ## Kurallar
@@ -61,4 +64,4 @@ Yeni açılan bir bulut oturumu depoyu zaten o anda indirir; o durumda da işe b
 ## Birleştirme ve test adresi
 
 - PR birleştirilince değişiklik `main`'e girer ve birkaç dakika içinde **test adresinde** görünür (çünkü sadece `test/` klasörü değişti). Canlı etkilenmez.
-- Canlıya alma ayrı bir adımdır: Deniz "pushla" deyince `tools/promote.py` çalıştırılır, bu da kendi PR'ı ile gider.
+- Canlıya alma ayrı bir adımdır: Deniz "pushla" deyince `tools/promote.py` çalıştırılır (gerekiyorsa yeni migration'lar da canlı veritabanına uygulanır), bu da kendi PR'ı ile gider.
