@@ -6,6 +6,9 @@ const SB_KEY = 'sb_publishable_jifAcac2eaarfs5gpPJ5WA_wFKJvuZE';
 const VAPID_PUB = 'BLQMcmo_NUX7p5EtWewLSrMCUYolHdG2KmbxV83C7M7_yFWX4R_zEzh_slgaAsSViJI6i-MAbyfToc3e63gPmRc';
 
 const sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+// Hane verisi: her yeni satıra seçili hanenin kimliği eklenir (veritabanı da varsayılanı aynı haneye koyar).
+const HH_TABLES = new Set(['events', 'tasks', 'shop', 'shop_lists', 'tx', 'notes', 'accounts', 'categories', 'recurring', 'bills', 'debts', 'goals']);
+{ const from0 = sb.from.bind(sb); sb.from = t => { const qb = from0(t); if (HH_TABLES.has(t)) { const ins0 = qb.insert.bind(qb); qb.insert = (rows, o) => ins0(Array.isArray(rows) ? rows.map(r => ({ household_id: S.hh, ...r })) : { household_id: S.hh, ...rows }, o); } return qb; }; }
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -21,7 +24,7 @@ const ts = s => s ? new Date(s).getTime() : 0;
 const ls = { get(k, d) { try { const v = localStorage.getItem('evimiz.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('evimiz.' + k, JSON.stringify(v)); } catch (e) {} } };
 $('ver').textContent = 'v' + VERSION; $('ver2').textContent = VERSION;
 
-const S = { me: null, members: {}, events: [], tasks: [], shop: [], shop_lists: [], notes: [], tx: [], accounts: [], categories: [], recurring: [], bills: [], debts: [], goals: [], rates: [], ready: false };
+const S = { me: null, hh: null, households: [], hhm: [], members: {}, events: [], tasks: [], shop: [], shop_lists: [], notes: [], tx: [], accounts: [], categories: [], recurring: [], bills: [], debts: [], goals: [], rates: [], ready: false };
 const CATS_OUT = ['Market', 'Faturalar', 'Kira', 'Ulaşım', 'Sağlık', 'Çocuk', 'Eğlence', 'Giyim', 'Yemek', 'Diğer'];
 const CATS_IN = ['Maaş', 'Ek gelir', 'Diğer'];
 
@@ -68,9 +71,10 @@ $('lgF').onsubmit = async e => {
 $('logout').onclick = async () => { $('setDlg').close(); await sb.auth.signOut(); location.reload(); };
 
 /* ---------- names ---------- */
-function nameOf(id) { if (!id) return 'Biri'; if (id === 'ortak') return 'Ortak'; const m = S.members[id]; return (m && m.name) || (id === S.me ? 'Ben' : 'Eşim'); }
-function partner() { return Object.keys(S.members).find(k => k !== S.me) || null; }
-function whoOpts(sel, withShared) { const opts = []; if (withShared) opts.push(['ortak', 'Ortak (ikimiz)']); if (S.me) opts.push([S.me, nameOf(S.me) + ' (ben)']); const p = partner(); if (p) opts.push([p, nameOf(p)]); sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join(''); }
+function nameOf(id) { if (!id) return 'Biri'; if (id === 'ortak') return 'Ortak'; const m = S.members[id]; return (m && m.name) || (id === S.me ? 'Ben' : 'Ev arkadaşı'); }
+const hhUsers = () => S.hhm.filter(m => m.household_id === S.hh).map(m => m.user_id);
+function partner() { return hhUsers().find(k => k !== S.me) || null; }
+function whoOpts(sel, withShared) { const opts = []; if (withShared) opts.push(['ortak', hhUsers().length > 2 ? 'Ortak (hane)' : 'Ortak (ikimiz)']); if (S.me) opts.push([S.me, nameOf(S.me) + ' (ben)']); hhUsers().filter(u => u !== S.me).forEach(u => opts.push([u, nameOf(u)])); sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join(''); }
 function whoKeep(sel, sh, def) { const v = sel.value; whoOpts(sel, sh); sel.value = v && [...sel.options].some(o => o.value === v) ? v : def || ''; }
 
 /* ---------- nav ---------- */
@@ -97,10 +101,45 @@ async function upd(t, id, row) { const { error } = await sb.from(t).update(row).
 async function del(t, id) { const { error } = await sb.from(t).delete().eq('id', id); if (error) fail(error); else await reload(t); }
 const TABLES = { events: 'date', tasks: 'created_at', shop: 'created_at', shop_lists: 'sort', tx: 'date', notes: 'updated_at', accounts: 'sort', categories: 'sort', recurring: 'created_at', bills: 'due_date', debts: 'created_at', goals: 'created_at', rates: 'code' };
 async function reload(t) {
+  if (t === 'households' || t === 'household_members') { await loadHouseholds(); return renderAll(); }
   if (t === 'members') { const { data } = await sb.from('members').select('*'); if (data) { S.members = Object.fromEntries(data.map(m => [m.id, m])); const mp = S.members[S.me]?.prefs; if (mp && !$('setDlg').open) { applyPrefs(mp); ls.set('prefs', mp); } } }
-  else { const { data, error } = await sb.from(t).select('*').order(TABLES[t], { ascending: false }).limit(2000); if (error) { console.error(error); return; } const prev = S[t]; S[t] = data; if (t === 'tasks') checkNewTasks(prev, data); }
+  else { let qb = sb.from(t).select('*'); if (HH_TABLES.has(t)) qb = qb.eq('household_id', S.hh); const { data, error } = await qb.order(TABLES[t], { ascending: false }).limit(2000); if (error) { console.error(error); return; } const prev = S[t]; S[t] = data; if (t === 'tasks') checkNewTasks(prev, data); }
   renderAll();
 }
+
+/* ---------- households ---------- */
+async function loadHouseholds() {
+  const [h, m] = await Promise.all([sb.from('households').select('*').order('created_at'), sb.from('household_members').select('*')]);
+  if (h.error || m.error) { console.error(h.error || m.error); return; }
+  S.households = h.data; S.hhm = m.data;
+  const want = S.members[S.me]?.prefs?.household || ls.get('hh', null);
+  const prev = S.hh; S.hh = (S.households.find(x => x.id === want) || S.households[0] || {}).id || null; ls.set('hh', S.hh);
+  if (prev && S.hh !== prev && S.ready) await Promise.all(Object.keys(TABLES).map(reload));
+}
+const curHH = () => S.households.find(x => x.id === S.hh);
+const amOwner = () => S.hhm.some(m => m.household_id === S.hh && m.user_id === S.me && m.role === 'owner');
+async function switchHH(id) {
+  if (!id || id === S.hh) return; S.hh = id; ls.set('hh', id);
+  const prefs = { ...(S.members[S.me]?.prefs || {}), household: id };
+  const { error } = await sb.from('members').update({ prefs }).eq('id', S.me); if (error) return fail(error);
+  if (S.members[S.me]) S.members[S.me].prefs = prefs;
+  await Promise.all(Object.keys(TABLES).map(reload)); renderHH(); toast('Hane değişti: ' + (curHH()?.name || ''));
+}
+async function newHH() {
+  const name = prompt('Yeni hanenin adı', 'Yeni hane'); if (name == null) return;
+  const { data, error } = await sb.rpc('create_household', { p_name: name.trim().slice(0, 80) }); if (error) return fail(error);
+  await loadHouseholds(); await switchHH(data);
+}
+function renderHH() {
+  const h = curHH(); if (!$('hhName')) return;
+  $('hhName').value = h?.name || ''; $('hhName').disabled = !amOwner();
+  $('hhSel').innerHTML = S.households.map(x => `<option value="${esc(x.id)}" ${x.id === S.hh ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+  $('hhSelBox').hidden = S.households.length < 2;
+  $('hhMem').textContent = 'Üyeler: ' + hhUsers().map(u => nameOf(u) + (S.hhm.some(m => m.household_id === S.hh && m.user_id === u && m.role === 'owner') ? ' (yönetici)' : '')).join(', ');
+}
+$('hhSel').onchange = e => switchHH(e.target.value);
+$('hhNew').onclick = newHH;
+$('hhFirst').onclick = async () => { const { data, error } = await sb.rpc('create_household', { p_name: $('hhFirstName').value.trim() || 'Evimiz' }); if (error) return fail(error); $('noHH').hidden = true; start(await sb.auth.getSession().then(r => r.data.session)); };
 
 /* ---------- calendar ---------- */
 let calM = new Date(); calM.setDate(1); let selDay = ymd(new Date());
@@ -708,6 +747,13 @@ $('pushTest').onclick = async () => { await ins('tasks', { text: 'Deneme bildiri
 
 /* ---------- release notes ---------- */
 const NOTES = [
+  ['0.1.5', 'Haneler: daha güvenli altyapı', [
+    'Uygulama artık "hane" mantığıyla çalışıyor: her bilgi bir haneye ait ve sadece o hanenin üyeleri görebiliyor.',
+    'Ayarlar > Hane: hanenin adını değiştirebilir (yönetici), üyeleri görebilirsin.',
+    'Birden çok haneye üye olabilirsin (ör. kendi evin ve anne-babanın evi); Ayarlar\'dan hangi haneyi göreceğini seçersin.',
+    'Bildirimler ve fatura hatırlatmaları sadece ilgili hanenin üyelerine gider.',
+    'Görünürde bir şey değişmedi; verilerinizin hepsi yerinde.'
+  ]],
   ['0.1.4', 'Yeni bütçe ve doğru logo', [
     'Uygulamanın adı ve logosu: Buddhahome.',
     'Bütçe bölümleri alt alta: Bütçe, Hesaplar ve kartlar, Raporlar, Düzenli ödemeler, Borç ve alacak, Birikim hedefleri. Biri açılınca diğeri kapanır.',
@@ -769,10 +815,12 @@ $('pfHead').onchange = e => { pfDraft.head = e.target.value; showPf(); };
 $('pfSize').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { pfDraft.size = +b.dataset.s; showPf(); } };
 
 /* ---------- settings ---------- */
-$('setOpen').onclick = () => { $('nick').value = S.members[S.me]?.name || ''; pfDraft = applyPrefs(S.members[S.me]?.prefs); showPf(); refreshPushState(); $('setDlg').showModal(); };
+$('setOpen').onclick = () => { renderHH(); $('nick').value = S.members[S.me]?.name || ''; pfDraft = applyPrefs(S.members[S.me]?.prefs); showPf(); refreshPushState(); $('setDlg').showModal(); };
 $('setX').onclick = () => { applyPrefs(S.members[S.me]?.prefs); $('setDlg').close(); };
 $('setDlg').addEventListener('cancel', () => applyPrefs(S.members[S.me]?.prefs));
-$('setS').onclick = async () => { const name = $('nick').value.trim().slice(0, 30); const prefs = { ...pfDraft }; $('setDlg').close(); ls.set('prefs', prefs); applyPrefs(prefs); const { error } = await sb.from('members').update({ name, prefs }).eq('id', S.me); if (error) fail(error); else { reload('members'); toast('Ayarlar kaydedildi'); } };
+$('setS').onclick = async () => { const name = $('nick').value.trim().slice(0, 30); const prefs = { ...pfDraft }; $('setDlg').close(); ls.set('prefs', prefs); applyPrefs(prefs); prefs.household = S.hh; const { error } = await sb.from('members').update({ name, prefs }).eq('id', S.me); if (error) return fail(error);
+  const hn = $('hhName').value.trim().slice(0, 80); if (amOwner() && hn && hn !== curHH()?.name) { const r = await sb.from('households').update({ name: hn }).eq('id', S.hh); if (r.error) return fail(r.error); await loadHouseholds(); }
+  reload('members'); toast('Ayarlar kaydedildi'); };
 
 /* ---------- start ---------- */
 function renderAll() { if (!S.me) return; renderCal(); renderTasks(); renderShop(); renderFinance(); renderNotes(); $('who').textContent = 'Merhaba ' + nameOf(S.me); }
@@ -781,13 +829,14 @@ async function start(session) {
   S.me = session.user.id;
   $('login').hidden = true; $('appWrap').hidden = false; $('setOpen').hidden = false; $('status').textContent = 'Yükleniyor…';
   const { data: me } = await sb.from('members').select('*').eq('id', S.me).maybeSingle();
-  if (!me) { $('status').textContent = ''; $('appWrap').hidden = true; $('login').hidden = false; $('lgMsg').className = 'msg err'; $('lgMsg').textContent = 'Bu hesap Buddhahome ailesine ekli değil (uygulama iki kişiliktir).'; return; }
-  await reload('members');
+  if (!me) { $('status').textContent = ''; $('appWrap').hidden = true; $('login').hidden = false; $('lgMsg').className = 'msg err'; $('lgMsg').textContent = 'Bu hesabın profili bulunamadı.'; return; }
+  await reload('members'); await loadHouseholds();
+  if (!S.hh) { $('status').textContent = ''; $('appWrap').hidden = true; $('noHH').hidden = false; return; }
   await Promise.all(Object.keys(TABLES).map(reload));
   S.ready = true; $('status').textContent = ''; route(); renderAll(); maybeShowNotes();
   if (!channel) {
     channel = sb.channel('evimiz');
-    ['members', ...Object.keys(TABLES)].forEach(t => channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, () => reload(t)));
+    ['members', 'households', 'household_members', ...Object.keys(TABLES)].forEach(t => channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, () => reload(t)));
     channel.subscribe();
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.ready) { ['members', ...Object.keys(TABLES)].forEach(reload); } });
