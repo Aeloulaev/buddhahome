@@ -1,7 +1,7 @@
 -- Güvenlik testi: bir hane başka bir hanenin verisini göremez, değiştiremez.
 -- Çalıştırma: supabase db start && supabase test db   (GitHub Actions bunu her PR'da otomatik yapar)
 begin;
-select plan(50);
+select plan(70);
 
 -- kurulum (postgres olarak): kayıt kapısını aç, 3 kullanıcı ve 2 hane
 insert into private.config(key, value) values ('signups', 'open') on conflict (key) do update set value = 'open';
@@ -107,6 +107,49 @@ select is((select count(*)::int from public.calendar_feeds), 1, 'a1 sadece kendi
 select throws_ok($$select public.calendar_feed('x')$$, '42501', null, 'abonelik içeriği uygulamadan okunamaz (sadece sunucu)');
 reset role;
 select isnt((select public.calendar_feed(token) from public.calendar_feeds where user_id = '00000000-0000-0000-0000-0000000000a1'), null, 'sunucu anahtarla abonelik içeriğini okur');
+
+
+-- ===== 0.1.7: kurallar, bütçeler, hedef hareketleri, fiş dosyaları, hane içi yetkiler =====
+reset role;
+insert into public.rules (name, conditions, actions, household_id, by) values ('A kural', '[{"field":"payee","op":"contains","value":"x"}]', '[{"type":"set_cat","value":"Market"}]', '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a1');
+insert into public.budgets (id, name, cats, amount, household_id, by) values ('00000000-0000-0000-0000-0000000000d1', 'A bütçe', '{Market}', 100, '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a1');
+insert into public.budget_limits (budget_id, month, amount, household_id) values ('00000000-0000-0000-0000-0000000000d1', '2026-12', 50, '00000000-0000-0000-0000-00000000000a');
+insert into public.goal_events (goal_id, amount, household_id, by) select id, 10, household_id, by from public.goals where name = 'A hedef';
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}', true);
+set local role authenticated;
+select is((select count(*)::int from public.rules), 0, 'b1 A kurallarını göremez');
+select is((select count(*)::int from public.budgets), 0, 'b1 A bütçelerini göremez');
+select is((select count(*)::int from public.budget_limits), 0, 'b1 A bütçe tutarlarını göremez');
+select is((select count(*)::int from public.goal_events), 0, 'b1 A hedef hareketlerini göremez');
+select throws_ok($$insert into public.budget_limits (budget_id, month, amount, household_id) values ('00000000-0000-0000-0000-0000000000d1', '2027-01', 1, '00000000-0000-0000-0000-00000000000b')$$, 'P0001', null, 'b1 A bütçesine kendi hanesinden tutar ekleyemez');
+select throws_ok($$insert into storage.objects (bucket_id, name) values ('receipts', '00000000-0000-0000-0000-00000000000a/x/fis.jpg')$$, '42501', null, 'b1 A hanesinin klasörüne fiş yükleyemez');
+select lives_ok($$insert into storage.objects (bucket_id, name) values ('receipts', '00000000-0000-0000-0000-00000000000b/x/fis.jpg')$$, 'b1 kendi hanesine fiş yükler');
+select throws_ok($$select public.set_member_role('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a2', 'viewer')$$, '42501', null, 'b1 başka hanenin yetkilerini değiştiremez');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+set local role authenticated;
+select is((select count(*)::int from storage.objects), 0, 'a1 B hanesinin fişlerini göremez');
+select lives_ok($$select public.set_member_role('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a2', 'viewer')$$, 'yönetici a2''yi sadece görür yapar');
+select throws_ok($$select public.set_member_role('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a1', 'member')$$, 'P0001', null, 'son yönetici yetkisini bırakamaz');
+-- sadece görür (viewer)
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}', true);
+set local role authenticated;
+select ok((select count(*) from public.tx) > 0, 'izleyici harcamaları görür');
+select throws_ok($$insert into public.tx (kind, amount, household_id) values ('gider', 1, '00000000-0000-0000-0000-00000000000a')$$, '42501', null, 'izleyici harcama ekleyemez');
+select is_empty($$update public.tx set amount = 99 returning id$$, 'izleyici harcama değiştiremez');
+select throws_ok($$select public.set_member_role('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a2', 'owner')$$, '42501', null, 'izleyici kendini yönetici yapamaz');
+-- sadece kayıt girer (entry)
+reset role;
+update public.household_members set role = 'entry' where user_id = '00000000-0000-0000-0000-0000000000a2';
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}', true);
+set local role authenticated;
+select lives_ok($$insert into public.tx (kind, amount, household_id) values ('gider', 7, '00000000-0000-0000-0000-00000000000a')$$, 'kayıt giren üye harcama ekler');
+select isnt_empty($$update public.tx set amount = 8 where amount = 7 returning id$$, 'kayıt giren üye kendi harcamasını değiştirir');
+select is_empty($$update public.tx set amount = 99 where by = '00000000-0000-0000-0000-0000000000a1' returning id$$, 'kayıt giren üye başkasının harcamasını değiştiremez');
+select throws_ok($$insert into public.accounts (name, household_id) values ('yeni', '00000000-0000-0000-0000-00000000000a')$$, '42501', null, 'kayıt giren üye hesap açamaz');
+select is_empty($$delete from public.budgets returning id$$, 'kayıt giren üye bütçe silemez');
+reset role;
 
 -- ===== giriş yapmamış ziyaretçi =====
 reset role;
