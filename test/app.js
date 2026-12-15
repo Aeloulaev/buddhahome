@@ -444,26 +444,27 @@ $('bpm').onclick = () => { bM.setMonth(bM.getMonth() - 1); renderBudget(); };
 $('bnm').onclick = () => { bM.setMonth(bM.getMonth() + 1); renderBudget(); };
 $('txF').onsubmit = async e => {
   e.preventDefault(); const amount = Math.round(num($('txA').value) * 100) / 100; if (!(amount > 0)) { toast('Geçerli bir tutar yaz'); return; }
-  const date = $('txD').value || todayS(), note = $('txN').value.trim(), account_id = $('txAcc').value || null;
+  const date = $('txD').value || todayS(), note = $('txN').value.trim(), account_id = $('txAcc').value || null, payee = $('txP').value.trim().slice(0, 80), tags = parseTags($('txTg').value);
   try {
     if (txKind === 'transfer') {
       const to = $('txTo').value; if (!account_id || !to || to === account_id) { toast('İki farklı hesap seç'); return; }
       const toAmt = $('txToAmtBox').hidden ? null : num($('txToAmt').value); if (!$('txToAmtBox').hidden && !(toAmt > 0)) { toast('Karşı hesaba geçen tutarı yaz'); return; }
-      await q(sb.from('tx').insert({ kind: 'transfer', amount, cat: 'Aktarım', date, note, account_id, to_account_id: to, to_amount: toAmt }));
+      await q(sb.from('tx').insert({ kind: 'transfer', amount, cat: 'Aktarım', date, note, payee, tags, account_id, to_account_id: to, to_amount: toAmt }));
     } else {
       const n = +($('txInstBox').hidden ? 1 : $('txInst').value) || 1;
       if (n > 1) {
         const g = crypto.randomUUID(); const per = Math.floor(amount / n * 100) / 100; const first = Math.round((amount - per * (n - 1)) * 100) / 100;
-        await q(sb.from('tx').insert(Array.from({ length: n }, (_, i) => ({ kind: 'gider', amount: i ? per : first, cat: $('txC').value, date: addMonths(date, i), note: (note ? note + ' · ' : '') + `taksit ${i + 1}/${n}`, account_id, group_id: g, inst_no: i + 1, inst_total: n }))));
-      } else await q(sb.from('tx').insert({ kind: txKind, amount, cat: $('txC').value, date, note, account_id }));
+        await q(sb.from('tx').insert(Array.from({ length: n }, (_, i) => ({ kind: 'gider', amount: i ? per : first, cat: $('txC').value, date: addMonths(date, i), note: (note ? note + ' · ' : '') + `taksit ${i + 1}/${n}`, payee, tags, account_id, group_id: g, inst_no: i + 1, inst_total: n }))));
+      } else await q(sb.from('tx').insert({ kind: txKind, amount, cat: $('txC').value, date, note, payee, tags, account_id }));
     }
-    $('txA').value = ''; $('txN').value = ''; $('txToAmt').value = ''; $('txInst').value = '1'; await reload('tx'); toast('Kaydedildi');
+    $('txA').value = ''; $('txN').value = ''; $('txP').value = ''; $('txTg').value = ''; $('txToAmt').value = ''; $('txInst').value = '1'; await reload('tx'); toast('Kaydedildi');
   } catch (err) { fail(err); }
 };
 function txLine(t, showDate) {
   const a = accById(t.account_id), b = accById(t.to_account_id), cur = curOf(t);
-  if (t.kind === 'transfer') return `<li><div class="t"><b>Aktarım</b> · ${esc(a?.name || '?')} → ${esc(b?.name || '?')}${t.note ? ' · ' + esc(t.note) : ''}<div class="s">${esc(trDate(t.date))} · ${esc(nameOf(t.by))}</div></div><span>${esc(money(t.amount, cur))}</span><button class="icon" data-txdel="${esc(t.id)}" aria-label="Sil">✕</button></li>`;
-  return `<li><div class="t"><b><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${esc(catColor(t.cat, t.kind))};margin-inline-end:6px"></i>${esc(t.cat)}</b>${t.note ? ' · ' + esc(t.note) : ''}<div class="s">${showDate !== false ? esc(trDate(t.date)) + ' · ' : ''}${esc(nameOf(t.by))}${a ? ' · ' + esc(a.name) : ''}${t.recurring_id ? ' · düzenli' : ''}</div></div><span class="${t.kind === 'gelir' ? 'plus' : 'minus'}">${t.kind === 'gelir' ? '+' : '−'}${esc(money(t.amount, cur))}</span><button class="icon" data-txdel="${esc(t.id)}" aria-label="Sil">✕</button></li>`;
+  const extra = (t.payee ? ' · ' + esc(t.payee) : '') + (t.note ? ' · ' + esc(t.note) : '') + (t.tags || []).map(x => `<span class="tag">#${esc(x)}</span>`).join('');
+  if (t.kind === 'transfer') return `<li><div class="t" data-txed="${esc(t.id)}"><b>Aktarım</b> · ${esc(a?.name || '?')} → ${esc(b?.name || '?')}${extra}<div class="s">${esc(trDate(t.date))} · ${esc(nameOf(t.by))}</div></div><span>${esc(money(t.amount, cur))}</span><button class="icon" data-txdel="${esc(t.id)}" aria-label="Sil">✕</button></li>`;
+  return `<li><div class="t" data-txed="${esc(t.id)}"><b><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${esc(catColor(t.cat, t.kind))};margin-inline-end:6px"></i>${esc(t.cat)}</b>${extra}<div class="s">${showDate !== false ? esc(trDate(t.date)) + ' · ' : ''}${esc(nameOf(t.by))}${a ? ' · ' + esc(a.name) : ''}${t.recurring_id ? ' · düzenli' : ''}</div></div><span class="${t.kind === 'gelir' ? 'plus' : 'minus'}">${t.kind === 'gelir' ? '+' : '−'}${esc(money(t.amount, cur))}</span><button class="icon" data-txdel="${esc(t.id)}" aria-label="Sil">✕</button></li>`;
 }
 function renderBudget() {
   if (!$('txAcc').options.length || $('txC').options.length === 0 && txKind !== 'transfer') setTxForm();
@@ -477,13 +478,82 @@ function renderBudget() {
   rows.sort((a, b) => b[1] - a[1]); const mx = Math.max(1, ...rows.map(r => r[1]));
   $('bars').innerHTML = rows.length ? rows.map(([k, v, lim, col]) => { const p = lim ? v / lim : v / mx; const cls = lim ? (p >= 1 ? 'over' : p >= .8 ? 'warn' : '') : ''; return `<div class="lim"><div class="h"><b><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${esc(col)};margin-inline-end:6px"></i>${esc(k)}</b><span>${esc(tl(v))}${lim ? ` / ${esc(tl0(lim))} <span class="tag">%${Math.round(p * 100)}</span>` : ''}</span></div><div class="prog ${cls}"><span style="width:${Math.min(100, Math.max(1, p * 100))}%;${lim ? '' : 'background:' + esc(col)}"></span></div></div>`; }).join('') : '<p class="empty">Bu ay gider yok. “Düzenle” ile kategorilere aylık limit koyabilirsin.</p>';
   $('txL').innerHTML = l.length ? l.map(t => txLine(t)).join('') : '<li class="empty">Bu ay kayıt yok.</li>';
+  const now = new Date(), cur = bM.getFullYear() === now.getFullYear() && bM.getMonth() === now.getMonth();
+  $('bDaily').hidden = !cur;
+  if (cur) {
+    const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1, left = inn - out;
+    const lims = rows.filter(r => r[2]); const limLeft = lims.reduce((s, r) => s + Math.max(0, r[2] - r[1]), 0);
+    $('bDaily').textContent = `Ay sonuna ${daysLeft} gün var. ` + (left > 0 ? `Bu ayın gelirinden kalanla günde ${tl0(left / daysLeft)} harcayabilirsiniz.` : inn ? 'Bu ay giderler geliri geçti.' : 'Bu ay için henüz gelir girilmedi.') + (lims.length ? ` Limit konan kategorilerde günde ${tl0(limLeft / daysLeft)} kaldı.` : '');
+  }
+  fillPayees();
 }
 async function delTx(id) {
   const t = S.tx.find(x => x.id === id); if (!t) return;
-  if (t.group_id) { openForm('Taksitli alışverişi sil', `<p>Bu alışverişin ${t.inst_total} taksitinin hepsi silinecek.</p>`, async () => { await q(sb.from('tx').delete().eq('group_id', t.group_id)); await reload('tx'); toast('Taksitler silindi'); }, null, 'Hepsini sil'); return; }
+  if (t.group_id) { if (!(await confirmBox(`Bu alışverişin ${t.inst_total} taksitinin hepsi silinecek.`, 'Hepsini sil', 'Taksitli alışverişi sil'))) return false; try { await q(sb.from('tx').delete().eq('group_id', t.group_id)); await reload('tx'); toast('Taksitler silindi'); } catch (e) { fail(e); } return; }
   try { await q(sb.from('tx').delete().eq('id', id)); const b = S.bills.find(x => x.tx_id === id); if (b) await q(sb.from('bills').update({ paid: false, paid_at: null, tx_id: null }).eq('id', b.id)); await reload('tx'); } catch (e) { fail(e); }
 }
-document.addEventListener('click', e => { const b = e.target.closest('[data-txdel]'); if (b) delTx(b.dataset.txdel); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-txdel]'); if (b) return delTx(b.dataset.txdel); const ed = e.target.closest('[data-txed]'); if (ed) { const t = S.tx.find(x => x.id === ed.dataset.txed); if (t) txForm(t); } });
+
+/* ---------- işlem düzenleme, kopyalama, etiketler, kime / nereye ---------- */
+const parseTags = v => [...new Set(String(v || '').split(',').map(x => x.trim().replace(/^#/, '').slice(0, 40)).filter(Boolean))].slice(0, 12);
+const allTags = () => { const c = {}; S.tx.forEach(t => (t.tags || []).forEach(x => c[x] = (c[x] || 0) + 1)); return Object.keys(c).sort((a, b) => c[b] - c[a] || a.localeCompare(b, 'tr')); };
+const allPayees = () => { const c = {}; S.tx.forEach(t => { if (t.payee) c[t.payee] = (c[t.payee] || 0) + 1; }); return Object.keys(c).sort((a, b) => c[b] - c[a]); };
+let payeeSig = '';
+function fillPayees() { const l = allPayees().slice(0, 300); const sig = l.join('|'); if (sig === payeeSig) return; payeeSig = sig; $('payeeList').innerHTML = l.map(p => `<option value="${esc(p)}">`).join(''); }
+// aynı yere daha önce yapılan son kaydın kategorisini öner
+function lastFor(payee, kind) { const p = (payee || '').trim().toLocaleLowerCase('tr'); if (!p) return null; return S.tx.filter(t => t.kind === kind && (t.payee || '').toLocaleLowerCase('tr') === p).sort((a, b) => b.date.localeCompare(a.date))[0] || null; }
+$('txP').addEventListener('change', () => { if (txKind === 'transfer') return; const t = lastFor($('txP').value, txKind); if (t && [...$('txC').options].some(o => o.value === t.cat)) $('txC').value = t.cat; if (t && !$('txTg').value.trim() && (t.tags || []).length) $('txTg').value = t.tags.join(', '); });
+const KIND_T = { gider: 'Gider', gelir: 'Gelir', transfer: 'Aktarım' };
+function txForm(t, copy) {
+  const isNew = !t || copy; let kind = t?.kind || 'gider';
+  const tagChips = () => allTags().slice(0, 24).map(x => `<button type="button" class="ghost" data-tg="${esc(x)}">#${esc(x)}</button>`).join('');
+  openForm(copy ? 'Kaydın kopyası' : t ? 'Kaydı düzenle' : 'Yeni kayıt', `<div class="seg" id="fK">${Object.entries(KIND_T).map(([k, v]) => `<button type="button" data-k="${k}" class="${k === kind ? 'on' : ''}">${v}</button>`).join('')}</div>
+    ${t?.group_id && !copy ? `<p class="msg">Bu, ${t.inst_total} taksitli bir alışverişin ${t.inst_no}. taksiti. Sadece bu taksit değişir.</p>` : ''}
+    ${t?.recurring_id && !copy ? '<p class="msg">Bu kayıt düzenli ödemeden geldi. Burada yaptığın değişiklik sadece bu kaydı etkiler.</p>' : ''}
+    <div class="row"><div><label for="fA">Tutar</label><input id="fA" inputmode="decimal" required value="${t ? esc(String(+t.amount).replace('.', ',')) : ''}"></div><div><label for="fD">Tarih</label><input id="fD" type="date" value="${esc(copy ? todayS() : t?.date || todayS())}"></div></div>
+    <div class="row"><div id="fCBox"><label for="fC">Kategori</label><select id="fC"></select></div><div><label for="fAc" id="fAcL">Hesap</label><select id="fAc"></select></div><div id="fToBox"><label for="fTo">Hangi hesaba</label><select id="fTo"></select></div></div>
+    <div id="fTABox"><label for="fTA">Karşı hesaba geçen tutar</label><input id="fTA" inputmode="decimal" value="${t?.to_amount != null ? esc(String(+t.to_amount).replace('.', ',')) : ''}"></div>
+    <label for="fP">Kime / nereye</label><input id="fP" list="payeeList" maxlength="80" autocomplete="off" value="${esc(t?.payee || '')}" placeholder="ör. Migros, Ev sahibi, İşyeri">
+    <label for="fNo">Açıklama</label><input id="fNo" maxlength="140" value="${esc(t?.note || '')}">
+    <label for="fTg">Etiketler (virgülle ayır)</label><input id="fTg" autocomplete="off" value="${esc((t?.tags || []).join(', '))}" placeholder="ör. tatil, okul">
+    <div class="chips" id="fTgS">${tagChips()}</div>
+    ${t && !copy ? `<div class="right" style="justify-content:flex-start"><button type="button" class="ghost" id="fCopy">Kopyasını oluştur</button></div><p class="msg">${esc(nameOf(t.by))} ekledi · ${esc(new Date(t.created_at).toLocaleString('tr-TR'))}</p>` : ''}`,
+    async () => {
+      const amount = Math.round(num(fv('fA')) * 100) / 100; need(amount > 0, 'Geçerli bir tutar yaz');
+      const tr = kind === 'transfer', account_id = fv('fAc') || null, to = tr ? fv('fTo') || null : null;
+      if (tr) need(account_id && to && to !== account_id, 'İki farklı hesap seç');
+      const toAmt = tr && !$('fTABox').hidden && fv('fTA').trim() ? num(fv('fTA')) : null; need(toAmt == null || toAmt > 0, 'Karşı tutar geçerli değil');
+      const row = { kind, amount, date: fv('fD') || todayS(), cat: tr ? 'Aktarım' : fv('fC'), account_id, to_account_id: to, to_amount: toAmt, payee: fv('fP').trim().slice(0, 80), note: fv('fNo').trim().slice(0, 140), tags: parseTags(fv('fTg')) };
+      if (isNew) await q(sb.from('tx').insert(row));
+      else { await q(sb.from('tx').update(row).eq('id', t.id)); const b = S.bills.find(x => x.tx_id === t.id); if (b && +b.amount !== amount) { await q(sb.from('bills').update({ amount }).eq('id', b.id)); await reload('bills'); } }
+      await reload('tx'); toast(isNew ? 'Kaydedildi' : 'Değişiklik kaydedildi');
+    },
+    t && !copy ? async () => { if (t.group_id) return await delTx(t.id); if (!(await confirmBox('Bu kayıt silinecek.', 'Sil'))) return false; await delTx(t.id); } : null);
+  const sync = () => {
+    const tr = kind === 'transfer'; $('fCBox').hidden = tr; $('fToBox').hidden = !tr; $('fAcL').textContent = tr ? 'Hangi hesaptan' : 'Hesap';
+    const keepC = $('fC').value || t?.cat, keepA = $('fAc').value || t?.account_id || '', keepT = $('fTo').value || t?.to_account_id || '';
+    $('fC').innerHTML = tr ? '' : catNames(kind).concat(t && t.kind === kind && !catNames(kind).includes(t.cat) ? [t.cat] : []).map(c => `<option ${c === keepC ? 'selected' : ''}>${esc(c)}</option>`).join('');
+    $('fAc').innerHTML = accOpts(keepA, !tr); $('fTo').innerHTML = accOpts(keepT, false);
+    const a = accById($('fAc').value), b = accById($('fTo').value); $('fTABox').hidden = !(tr && a && b && a.currency !== b.currency);
+  };
+  sync();
+  $('fK').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; kind = b.dataset.k; [...$('fK').children].forEach(x => x.classList.toggle('on', x === b)); sync(); };
+  $('fAc').onchange = sync; $('fTo').onchange = sync;
+  $('fP').onchange = () => { if (kind === 'transfer' || !isNew) return; const p = lastFor(fv('fP'), kind); if (p && [...$('fC').options].some(o => o.value === p.cat)) $('fC').value = p.cat; };
+  $('fTgS').onclick = e => { const b = e.target.closest('[data-tg]'); if (!b) return; const l = parseTags(fv('fTg')); if (!l.includes(b.dataset.tg)) l.push(b.dataset.tg); $('fTg').value = l.join(', '); };
+  if ($('fCopy')) $('fCopy').onclick = () => txForm(t, true);
+}
+
+/* ---------- Excel / CSV indirme ---------- */
+function csvDownload(list, name) {
+  const cell = v => { v = String(v ?? ''); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return /[";\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const n = v => v == null || v === '' ? '' : String(Math.round(+v * 100) / 100).replace('.', ',');
+  const head = ['Tarih', 'Tür', 'Tutar', 'Para birimi', 'Tutar (₺)', 'Kategori', 'Kime / nereye', 'Açıklama', 'Etiketler', 'Hesap', 'Karşı hesap', 'Karşı tutar', 'Taksit', 'Ekleyen'];
+  const rows = list.slice().sort((a, b) => a.date.localeCompare(b.date)).map(t => [t.date, KIND_T[t.kind] || t.kind, n(t.amount), curOf(t), n(txTRY(t)), t.kind === 'transfer' ? '' : t.cat, t.payee || '', t.note || '', (t.tags || []).join(', '), accById(t.account_id)?.name || '', accById(t.to_account_id)?.name || '', n(t.to_amount), t.inst_total ? t.inst_no + '/' + t.inst_total : '', nameOf(t.by)]);
+  const txt = '\ufeff' + [head, ...rows].map(r => r.map((v, i) => [2, 4, 11].includes(i) ? v : cell(v)).join(';')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  toast(rows.length + ' kayıt indirildi');
+}
 
 /* ---------- categories ---------- */
 let catKind = 'gider';
@@ -572,8 +642,13 @@ $('rateEdit').onclick = () => {
 };
 
 /* ---------- reports ---------- */
-let rpP = 'ay', rpRef = new Date(), rpK = 'gider', pieSel = null;
-['rpCat', 'rpWho', 'rpAcc', 'rpQ', 'rpFrom', 'rpTo'].forEach(id => $(id).addEventListener('input', () => { pieSel = null; renderReports(); }));
+let rpP = 'ay', rpRef = new Date(), rpK = 'gider', rpG = 'cat', pieSel = null, rpList = [];
+$('rpG').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; rpG = b.dataset.g; pieSel = null; [...$('rpG').children].forEach(x => x.classList.toggle('on', x === b)); renderReports(); };
+const NO_PAYEE = '(belirtilmemiş)', NO_TAG = '(etiketsiz)';
+const grpKeys = t => rpG === 'payee' ? [t.payee || NO_PAYEE] : rpG === 'tag' ? ((t.tags || []).length ? t.tags : [NO_TAG]) : [t.cat];
+$('rpCsv').onclick = () => csvDownload(rpList, 'buddhahome-rapor-' + todayS() + '.csv');
+$('allCsv').onclick = () => csvDownload(S.tx, 'buddhahome-tum-kayitlar-' + todayS() + '.csv');
+['rpCat', 'rpWho', 'rpAcc', 'rpTag', 'rpQ', 'rpFrom', 'rpTo'].forEach(id => $(id).addEventListener('input', () => { pieSel = null; renderReports(); }));
 $('rpP').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; rpP = b.dataset.p; rpRef = new Date(); [...$('rpP').children].forEach(x => x.classList.toggle('on', x === b)); if (rpP === 'ozel' && !$('rpFrom').value) { const d = new Date(); $('rpTo').value = ymd(d); d.setDate(1); $('rpFrom').value = ymd(d); } renderReports(); };
 $('rpK').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; rpK = b.dataset.k; pieSel = null; [...$('rpK').children].forEach(x => x.classList.toggle('on', x === b)); renderReports(); };
 function shiftRp(n) { const d = new Date(rpRef); if (rpP === 'hafta') d.setDate(d.getDate() + 7 * n); else if (rpP === 'ay') d.setMonth(d.getMonth() + n, 1); else d.setFullYear(d.getFullYear() + n); rpRef = d; renderReports(); }
@@ -606,12 +681,13 @@ function renderReports() {
   keep('rpCat', '<option value="">Tüm kategoriler</option>' + [...new Set([...catNames('gider'), ...catNames('gelir'), ...S.tx.map(t => t.cat)])].filter(c => c && c !== 'Aktarım').map(c => `<option>${esc(c)}</option>`).join(''));
   keep('rpWho', `<option value="">Herkes</option>` + Object.keys(S.members).map(id => `<option value="${esc(id)}">${esc(nameOf(id))}</option>`).join(''));
   keep('rpAcc', '<option value="">Tüm hesaplar</option>' + S.accounts.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join(''));
-  const fc = $('rpCat').value, fw = $('rpWho').value, fa = $('rpAcc').value, fq = $('rpQ').value.trim().toLocaleLowerCase('tr');
-  const l = S.tx.filter(t => t.kind !== 'transfer' && t.date >= from && t.date <= to && (!fc || t.cat === fc) && (!fw || t.by === fw) && (!fa || t.account_id === fa) && (!fq || ((t.note || '') + ' ' + t.cat).toLocaleLowerCase('tr').includes(fq))).sort((a, b) => b.date.localeCompare(a.date));
+  keep('rpTag', '<option value="">Tüm etiketler</option>' + allTags().map(x => `<option value="${esc(x)}">#${esc(x)}</option>`).join('')); $('rpTag').hidden = !allTags().length;
+  const fc = $('rpCat').value, fw = $('rpWho').value, fa = $('rpAcc').value, ft = $('rpTag').value, fq = $('rpQ').value.trim().toLocaleLowerCase('tr');
+  const l = S.tx.filter(t => t.kind !== 'transfer' && t.date >= from && t.date <= to && (!fc || t.cat === fc) && (!fw || t.by === fw) && (!fa || t.account_id === fa) && (!ft || (t.tags || []).includes(ft)) && (!fq || [t.note, t.cat, t.payee, ...(t.tags || [])].join(' ').toLocaleLowerCase('tr').includes(fq))).sort((a, b) => b.date.localeCompare(a.date));
   const inn = l.filter(t => t.kind === 'gelir').reduce((s, t) => s + txTRY(t), 0), out = l.filter(t => t.kind === 'gider').reduce((s, t) => s + txTRY(t), 0);
   $('rIn').textContent = tl0(inn); $('rOut').textContent = tl0(out); $('rNet').textContent = tl0(inn - out); $('rNet').className = inn - out < 0 ? 'minus' : 'plus';
-  const by = {}; l.filter(t => t.kind === rpK).forEach(t => by[t.cat] = (by[t.cat] || 0) + txTRY(t));
-  const parts = Object.entries(by).map(([k, v]) => ({ k, v, c: catColor(k, rpK) })).sort((a, b) => b.v - a.v); const tot = parts.reduce((s, p) => s + p.v, 0);
+  const by = {}; l.filter(t => t.kind === rpK).forEach(t => grpKeys(t).forEach(k => by[k] = (by[k] || 0) + txTRY(t)));
+  const parts = Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v], i) => ({ k, v, c: rpG === 'cat' ? catColor(k, rpK) : k === NO_PAYEE || k === NO_TAG ? '#93ab9d' : PALETTE[i % PALETTE.length] })); const tot = parts.reduce((s, p) => s + p.v, 0);
   $('pie').innerHTML = pieSvg(parts);
   $('pieLeg').innerHTML = parts.map(p => `<button type="button" class="leg ${p.k === pieSel ? 'on' : ''}" data-sl="${esc(p.k)}"><i style="background:${esc(p.c)}"></i><span>${esc(p.k)}</span><span>${esc(tl(p.v))}</span><span class="p">%${(p.v / tot * 100).toFixed(1).replace('.', ',')}</span></button>`).join('');
   if (rpP === 'yil') {
@@ -619,7 +695,7 @@ function renderReports() {
     const mx = Math.max(1, ...ms.map(x => Math.max(x.i, x.o)));
     $('rpMonths').innerHTML = ms.length ? '<h3>Aylar</h3>' + ms.map(x => `<button type="button" class="mrow" data-rm="${x.m}" style="display:grid;grid-template-columns:6.5em minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;background:none;color:var(--ink);padding:10px 2px;border-radius:0;text-align:start;font-weight:400"><span class="mn">${AY[x.m]}</span><span class="mb"><span class="i" style="width:${Math.max(1, x.i / mx * 100)}%"></span><span class="o" style="width:${Math.max(1, x.o / mx * 100)}%"></span></span><span class="mt"><span class="plus">+${esc(tl0(x.i))}</span><br><span class="minus">−${esc(tl0(x.o))}</span></span></button>`).join('') : '';
   } else $('rpMonths').innerHTML = '';
-  const shown = pieSel ? l.filter(t => t.cat === pieSel && t.kind === rpK) : l;
+  const shown = pieSel ? l.filter(t => grpKeys(t).includes(pieSel) && t.kind === rpK) : l; rpList = shown;
   $('rpL').innerHTML = shown.length ? shown.slice(0, 300).map(t => txLine(t)).join('') + (shown.length > 300 ? `<li class="empty">İlk 300 kayıt gösteriliyor (${shown.length}).</li>` : '') : '<li class="empty">Bu filtreye uyan kayıt yok.</li>';
 }
 $('pie').onclick = e => { const p = e.target.closest('[data-sl]'); pieSel = p && pieSel !== p.dataset.sl ? p.dataset.sl : null; renderReports(); };
