@@ -111,7 +111,7 @@ alter table public.bills
   add column late_notified boolean not null default false;
 
 -- bir tarih düzenli ödemenin tekrar gününe denk geliyor mu (hafta sonu kaydırmasından önce)
-create or replace function private.month_no(d date) returns int language sql immutable as $$
+create or replace function private.month_no(d date) returns int language sql immutable set search_path = '' as $$
   select extract(year from d)::int * 12 + extract(month from d)::int $$;
 create or replace function private.rec_match(r public.recurring, d date) returns boolean
 language sql stable set search_path = '' as $$
