@@ -188,6 +188,9 @@ header h1{min-width:max-content}
 .acard .t b{font-family:var(--hf);font-size:1.0625rem}
 .acard .bal{font-size:1.25rem;font-weight:700;white-space:nowrap}
 .acard .s{font-size:.8125rem;color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.chips button{min-height:32px;padding:4px 10px;font-size:.8125rem}
+.list .t[data-txed]{cursor:pointer}
+.ro #txF,.ro #accAdd,.ro #recAdd,.ro #billAdd,.ro #debtAdd,.ro #goalAdd,.ro #budAdd,.ro #accImp,.ro #rpBulk,.ro #ruleEdit,.ro #catEdit{display:none}
 .tag{display:inline-block;font-size:.75rem;padding:1px 8px;border-radius:99px;background:var(--line);color:var(--ink);margin-inline-start:6px;vertical-align:middle}
 .fgrid{display:grid;gap:2px}
 .clrs{display:flex;gap:6px;flex-wrap:wrap}
@@ -278,6 +281,7 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
   <div class="accbody">
     <div class="calhead"><button class="icon" id="bpm" aria-label="Önceki ay">‹</button><b id="bmon"></b><button class="icon" id="bnm" aria-label="Sonraki ay">›</button></div>
     <div class="sum"><div><small>Gelir</small><b class="plus" id="sIn"></b></div><div><small>Gider</small><b class="minus" id="sOut"></b></div><div><small>Kalan</small><b id="sNet"></b></div></div>
+    <p class="msg" id="bDaily" hidden></p>
     <form id="txF">
       <div class="seg" id="txK"><button type="button" data-k="gider" class="on">Gider</button><button type="button" data-k="gelir">Gelir</button><button type="button" data-k="transfer">Aktarım</button></div>
       <div class="row" style="margin-top:8px">
@@ -291,10 +295,15 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
         <div id="txToAmtBox" hidden><label for="txToAmt">Karşı tutar</label><input id="txToAmt" type="text" inputmode="decimal" placeholder="ör. 1 USD = ?"></div>
         <div id="txInstBox" hidden><label for="txInst">Taksit</label><select id="txInst"><option value="1">Tek çekim</option></select></div>
       </div>
-      <div class="row" style="margin-top:8px"><input id="txN" placeholder="Açıklama (isteğe bağlı)" maxlength="140"><button>Kaydet</button></div>
+      <div class="row" style="margin-top:8px"><input id="txP" placeholder="Kime / nereye (ör. Migros)" maxlength="80" list="payeeList" aria-label="Kime / nereye" autocomplete="off"><input id="txTg" placeholder="Etiketler (virgülle)" aria-label="Etiketler" autocomplete="off"></div>
+      <div class="row" style="margin-top:8px"><input id="txN" placeholder="Açıklama (isteğe bağlı)" maxlength="140"><button type="button" class="ghost" id="txMore" title="Bölme, fiş, konum, bağlantı">Ayrıntılı</button><button>Kaydet</button></div>
+      <datalist id="payeeList"></datalist>
     </form>
-    <div class="calhead" style="margin-top:14px"><h3 style="margin:0;flex:1">Kategoriler ve limitler</h3><button type="button" class="ghost" id="catEdit">Düzenle</button></div>
+    <div class="calhead" style="margin-top:14px"><h3 style="margin:0;flex:1">Kategoriler ve limitler</h3><button type="button" class="ghost" id="ruleEdit">Kurallar</button><button type="button" class="ghost" id="catEdit">Düzenle</button></div>
     <div id="bars"></div>
+    <div class="calhead" style="margin-top:14px"><h3 style="margin:0;flex:1">Bütçeler</h3><button type="button" class="ghost" id="budAdd">+ Bütçe</button></div>
+    <p class="msg" id="budAvail" hidden></p>
+    <div id="budL"></div>
     <h3>Bu ayın hareketleri</h3>
     <ul class="list" id="txL"></ul>
   </div>
@@ -304,7 +313,8 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
   <div class="accbody" hidden>
     <div class="sum" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><small>Toplam varlık (₺)</small><b id="aNet"></b></div><div><small>Kart borçları</small><b class="minus" id="aCard"></b></div></div>
     <div id="accL"></div>
-    <div class="right"><button type="button" class="ghost" id="rateEdit">Döviz ve altın kurları</button><button type="button" id="accAdd">+ Hesap ekle</button></div>
+    <div class="right"><button type="button" class="ghost" id="rateEdit">Döviz ve altın kurları</button><button type="button" class="ghost" id="accImp">Banka ekstresi içe aktar</button><button type="button" id="accAdd">+ Hesap ekle</button></div>
+    <div id="netW"></div>
   </div>
 </section>
 <section class="panel acc" data-acc="r">
@@ -317,14 +327,21 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
       <select id="rpCat" aria-label="Kategori filtresi"></select>
       <select id="rpWho" aria-label="Kişi filtresi"></select>
       <select id="rpAcc" aria-label="Hesap filtresi"></select>
+      <select id="rpTag" aria-label="Etiket filtresi"></select>
     </div>
-    <input id="rpQ" type="search" placeholder="Açıklamada ara" aria-label="Açıklamada ara" style="margin-top:8px">
+    <input id="rpQ" type="search" placeholder="Ara (ör. migros tutar>500 etiket:tatil)" aria-label="Ara" style="margin-top:8px">
+    <details class="msg"><summary>Gelişmiş arama nasıl yapılır</summary><p>Kelimeleri yan yana yazabilirsin, hepsi birden aranır. Başına eksi koyarsan o kelime olmayanlar gelir (<b>-market</b>).</p>
+      <p><b>tutar&gt;500</b>, <b>tutar&lt;100</b>, <b>tutar:250</b> · <b>kategori:market</b> · <b>etiket:tatil</b> (etiket:yok) · <b>nereye:migros</b> · <b>hesap:ziraat</b> · <b>kişi:özge</b> · <b>tür:gelir</b> · <b>önce:2026-11-01</b>, <b>sonra:01.10.2026</b>, <b>tarih:2026-11</b> (tarih yazınca dönem seçimi yok sayılır) · <b>not:yok</b> · <b>ek:var</b> (fişi olanlar) · <b>bölünmüş:evet</b> · <b>düzenli:evet</b> · <b>taksit:evet</b> · <b>konum:var</b> · <b>kontrol:hayır</b> (ekstreyle kontrol edilmemiş)</p></details>
     <div class="sum" style="margin-top:12px"><div><small>Gelir</small><b class="plus" id="rIn"></b></div><div><small>Gider</small><b class="minus" id="rOut"></b></div><div><small>Kalan</small><b id="rNet"></b></div></div>
     <div class="seg" id="rpK" style="margin-bottom:8px"><button type="button" data-k="gider" class="on">Giderler</button><button type="button" data-k="gelir">Gelirler</button></div>
+    <div class="seg" id="rpG" style="margin-bottom:8px"><button type="button" data-g="cat" class="on">Kategoriye göre</button><button type="button" data-g="payee">Nereye göre</button><button type="button" data-g="tag">Etikete göre</button></div>
+    <p class="msg" id="rpLY" hidden></p>
     <div class="pie"><svg id="pie" viewBox="0 0 200 200" role="img" aria-label="Kategorilere göre dağılım"></svg><div id="pieLeg"></div></div>
     <div id="rpMonths"></div>
+    <div id="rpBud"></div>
     <h3>Hareketler</h3>
     <ul class="list" id="rpL"></ul>
+    <div class="right"><button type="button" class="ghost" id="rpBulk">Listedekilere toplu işlem</button><button type="button" class="ghost" id="rpCsv">Bu listeyi indir (Excel / CSV)</button><button type="button" class="ghost" id="allCsv">Tüm kayıtları indir</button></div>
   </div>
 </section>
 <section class="panel acc" data-acc="d">
@@ -475,6 +492,8 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
   <label for="hhName">Hanenin adı</label>
   <div class="row"><input id="hhName" maxlength="80" placeholder="ör. Evimiz"><button type="button" id="hhNameS" style="flex:0 0 auto">Kaydet</button></div>
   <p class="msg" id="hhMem" style="margin:6px 0 0"></p>
+  <h3>Yetkiler</h3><p class="msg" style="margin-top:0">Yönetici her şeyi yapar. Tam üye hane ayarları dışında her şeyi yapar. “Sadece kayıt girer” harcama, alışveriş, görev, etkinlik ve not ekler, sadece kendi eklediğini değiştirir (ör. çocuklar). “Sadece görür” hiçbir şeyi değiştiremez.</p>
+  <div id="hhRoles"></div>
   <div id="hhSelBox" hidden><label for="hhSel">Gösterilen hane</label><select id="hhSel"></select></div>
   <div class="right" style="justify-content:flex-start"><button type="button" class="ghost" id="hhNew">+ Yeni hane oluştur</button></div>
 </form></dialog>
@@ -543,6 +562,6 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
 
 <script src="supabase.js?v=2.119.1"></script>
 <script src="purify.min.js?v=3.5.0"></script>
-<script src="app.js?v=0.1.6"></script>
+<script src="app.js?v=0.1.7"></script>
 </body>
 </html>
