@@ -1,5 +1,5 @@
 {
-const VERSION = '0.1.8-test0';
+const VERSION = '0.1.7-test1';
 // TEST veritabanı (buddhahome-test). tools/promote.py canlıya kopyalarken bu üç değeri canlınınkilerle değiştirir.
 const SB_URL = 'https://zjryxujdneliabzkzvbv.supabase.co';
 const SB_KEY = 'sb_publishable_jifAcac2eaarfs5gpPJ5WA_wFKJvuZE';
